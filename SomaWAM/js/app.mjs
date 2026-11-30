@@ -1,6 +1,6 @@
-// SomaWAM Interactive Controller — Video-First Real-World Theater + Unified 3D G1 X-Ray Console + Method & Benchmarks.
+// SomaWAM Editorial Controller — Click-to-Play Media + Real-World Theater + Unified 3D G1 X-Ray + Predictions & Tables.
 import {
-  HERO_REEL, REAL_TASKS, GENERALIZATION_CASES, SIM_TASKS, PRED_CASES,
+  REAL_TASKS, GENERALIZATION_CASES, SIM_TASKS, PRED_CASES,
   SIMPLE_TABLE, ABLATION_GROUPS, REAL_ABLATIONS, OVERVIEW_CHAPTERS,
 } from './data.mjs';
 import { KP_COLORS, heatCss } from './stage/core.mjs';
@@ -12,6 +12,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let stageCodeData = null;
 let simClipsMeta = null;
 let xrayConsole = null;
+let activeGalleryVideo = null;
 window.__xray = () => xrayConsole;
 
 function announce(msg) {
@@ -20,11 +21,56 @@ function announce(msg) {
   el.textContent = msg;
   el.classList.add('visible');
   clearTimeout(announce.timer);
-  announce.timer = setTimeout(() => el.classList.remove('visible'), 3000);
+  announce.timer = setTimeout(() => el.classList.remove('visible'), 2800);
+}
+
+// ------------------------------------------------------------------ On-Demand Video Hydration
+// Guarantees 0 MP4 bytes fetched during initial page load & scrolling until Play is clicked.
+function hydrateVideo(v) {
+  if (!v) return;
+  const s = $('source', v);
+  if (s?.dataset.src) {
+    s.src = s.dataset.src;
+    delete s.dataset.src;
+    v.preload = 'auto';
+    v.load();
+  }
+}
+
+function mountCardVideo(mediaBox, { src, poster, speed, landscape, exclusive = true }) {
+  if (!mediaBox || $('video', mediaBox)) return $('video', mediaBox);
+  if (exclusive && activeGalleryVideo && !activeGalleryVideo.paused) {
+    activeGalleryVideo.pause();
+  }
+  $('.vid-facade-poster', mediaBox)?.remove();
+  $('.vid-play-overlay', mediaBox)?.remove();
+
+  const v = document.createElement('video');
+  v.controls = true;
+  v.playsInline = true;
+  v.muted = true;
+  v.loop = true;
+  v.preload = 'auto';
+  v.poster = poster;
+  if (landscape) v.style.objectFit = 'contain';
+  const s = document.createElement('source');
+  s.src = src;
+  s.type = 'video/mp4';
+  v.append(s);
+  mediaBox.append(v);
+
+  const card = mediaBox.closest('.video-card, .gen-card');
+  const sel = card ? $('[data-card-speed]', card) : null;
+  const rate = Number(sel?.value) || speed || 2;
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
+  v.playbackRate = rate;
+  v.play().catch(() => {});
+  if (exclusive) activeGalleryVideo = v;
+  return v;
 }
 
 // ------------------------------------------------------------------ Relation Code HTML Renderers
-// Adheres strictly to _next semantics: highlight ONLY lines where next differs from current.
+// Highlight ONLY lines where next differs from current.
 const LOW_PARTS = ['pelvis', 'l_knee', 'r_knee', 'l_foot', 'r_foot'];
 const UP_PARTS = ['torso', 'head', 'l_shoulder', 'r_shoulder', 'l_elbow', 'r_elbow', 'l_hand', 'r_hand'];
 
@@ -90,58 +136,8 @@ function drawSkeletalSVG(svgEl, pts, bones, load, showTorque) {
   svgEl.innerHTML = out.join('');
 }
 
-// ------------------------------------------------------------------ On-Demand Video Hydration Helpers
-// Keeps initial load & scroll at 0 video bytes until the user explicitly presses Play.
-let activeGalleryVideo = null;
-
-function hydrateVideo(v) {
-  if (!v) return;
-  const s = $('source', v);
-  if (s?.dataset.src) {
-    s.src = s.dataset.src;
-    delete s.dataset.src;
-    v.preload = 'auto';
-    v.load();
-  }
-}
-
-function mountCardVideo(mediaBox, { src, poster, speed, landscape, exclusive = true }) {
-  if (!mediaBox || $('video', mediaBox)) return $('video', mediaBox);
-  if (exclusive && activeGalleryVideo && !activeGalleryVideo.paused) {
-    activeGalleryVideo.pause();
-  }
-  const posterImg = $('.vid-facade-poster', mediaBox);
-  const overlayBtn = $('.vid-play-overlay', mediaBox);
-  posterImg?.remove();
-  overlayBtn?.remove();
-
-  const v = document.createElement('video');
-  v.controls = true;
-  v.playsInline = true;
-  v.muted = true;
-  v.loop = true;
-  v.preload = 'auto';
-  v.poster = poster;
-  if (landscape) v.style.objectFit = 'contain';
-  const s = document.createElement('source');
-  s.src = src;
-  s.type = 'video/mp4';
-  v.append(s);
-  mediaBox.append(v);
-
-  const card = mediaBox.closest('.video-card, .gen-card');
-  const sel = card ? $('[data-card-speed]', card) : null;
-  const rate = Number(sel?.value) || speed || 2;
-  v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
-  v.playbackRate = rate;
-  v.play().catch(() => {});
-  if (exclusive) activeGalleryVideo = v;
-  return v;
-}
-
-// ------------------------------------------------------------------ Hero Video Centerpiece
-function setupHeroStage() {
-  // Overview video chapters right under the player + zero-byte click-to-play cover
+// ------------------------------------------------------------------ ACT 1 · Hero Overview Video
+function setupOverviewVideo() {
   const chapWrap = $('#overview-chapters');
   const ovVid = $('#hero-overview-video');
   const ovCover = $('#overview-play-cover');
@@ -179,111 +175,11 @@ function setupHeroStage() {
       startOverview(Number(btn.dataset.seek));
     });
   }
-
-  // 6-Task live autonomous reel
-  const strip = $('#hero-reel-strip');
-  if (strip) {
-    strip.innerHTML = HERO_REEL.map(item => `
-      <button type="button" class="reel-tile" data-jump-task="${item.key}" aria-label="Jump to ${item.name} real-world demonstrations">
-        <span class="reel-badge">Autonomous · ${item.speed}×</span>
-        <video muted loop playsinline preload="none" poster="${item.poster}" data-reel-speed="${item.speed}">
-          <source data-src="${item.src}" type="video/mp4">
-        </video>
-        <div class="reel-info">
-          <strong>${item.name}</strong>
-          <span>${item.score} progress</span>
-        </div>
-      </button>
-    `).join('');
-
-    strip.addEventListener('click', e => {
-      const btn = e.target.closest('[data-jump-task]');
-      if (!btn) return;
-      selectRealTask(btn.dataset.jumpTask);
-      $('#real-world')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-
-  // Mode switcher (Overview Video [default] / 6-Task Live Strip / Paper Teaser)
-  const tabs = $$('[data-hero-tab]');
-  const panels = $$('[data-hero-panel]');
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    const id = tab.dataset.heroTab;
-    tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-    panels.forEach(p => { p.hidden = p.dataset.heroPanel !== id; });
-    if (id !== 'overview') ovVid?.pause();
-    if (id === 'reel') {
-      $$('#hero-reel-strip video').forEach(v => {
-        hydrateVideo(v);
-        v.playbackRate = Number(v.dataset.reelSpeed) || 2;
-        if (!reducedMotion.matches) v.play().catch(() => {});
-      });
-    } else {
-      $$('#hero-reel-strip video').forEach(v => v.pause());
-    }
-  }));
 }
 
-// ------------------------------------------------------------------ 01 · Real-World Task Theater + Generalization + Library
+// ------------------------------------------------------------------ ACT 3 · Demos (Real-World + Zero-Shot + All 17)
 let activeTaskKey = REAL_TASKS[0].key;
 let activeExtraMode = 'dual';
-
-function selectRealTask(taskKey) {
-  const task = REAL_TASKS.find(t => t.key === taskKey) || REAL_TASKS[0];
-  activeTaskKey = task.key;
-  activeExtraMode = 'dual';
-
-  $$('.task-thumb-btn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.task === task.key)));
-
-  const idx = REAL_TASKS.indexOf(task);
-  $('#theater-idx').textContent = `Task ${idx + 1} / ${REAL_TASKS.length}`;
-  $('#theater-title').textContent = task.name;
-  $('#theater-quote').textContent = task.instruction;
-  $('#theater-skills').innerHTML = task.skills.map(s => `<span>${s}</span>`).join('');
-
-  const extraBar = $('#theater-extra-views');
-  let btns = `<button type="button" data-view-mode="dual" class="active">Dual Views (1 + 2)</button>`;
-  task.views.slice(2).forEach(v => {
-    btns += `<button type="button" data-view-mode="${v.id}">${v.label}</button>`;
-  });
-  extraBar.innerHTML = btns;
-
-  $('#theater-subtasks').innerHTML = task.subs.map((s, i) => `
-    <button type="button" class="sub-btn ${i === 0 ? 'is-active' : ''}" data-sub-idx="${i}">
-      <b>${(i + 1) * 20}%</b>${s}
-    </button>
-  `).join('');
-
-  const methods = [
-    { name: 'SomaWAM', v: task.scores.ours, ours: true },
-    { name: 'GR00T N1.7', v: task.scores.groot },
-    { name: 'Fast-WAM', v: task.scores.fastwam },
-    { name: 'π₀.₅', v: task.scores.pi05 },
-    { name: 'Ψ₀', v: task.scores.psi0 },
-  ].sort((a, b) => b.v - a.v);
-  $('#theater-mini-bars').innerHTML = methods.map(m => `
-    <div class="mini-bar-row ${m.ours ? 'is-ours' : ''}">
-      <span>${m.name}</span>
-      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${m.v}%"></div></div>
-      <span>${m.v.toFixed(1)}%</span>
-    </div>
-  `).join('');
-
-  updateTheaterStage(task, 0);
-  renderTheaterVideos(task);
-}
-
-function updateTheaterStage(task, stageIdx) {
-  $$('.sub-btn', $('#theater-subtasks')).forEach((b, i) => {
-    b.classList.toggle('is-done', i < stageIdx);
-    b.classList.toggle('is-active', i === stageIdx);
-  });
-  $('#theater-stage-badge').textContent = `Stage ${stageIdx + 1} / 5 · ${(stageIdx + 1) * 20}%`;
-  const box = $('#theater-code-body');
-  if (stageCodeData?.[task.key]) {
-    box.innerHTML = renderStageCodeCard(stageCodeData[task.key][stageIdx]);
-  }
-}
 
 function activateTheaterView(cardEl, task, seekSec = null) {
   if (!cardEl) return null;
@@ -340,6 +236,18 @@ function activateTheaterView(cardEl, task, seekSec = null) {
   return v;
 }
 
+function updateTheaterStage(task, stageIdx) {
+  $$('.sub-btn', $('#theater-subtasks')).forEach((b, i) => {
+    b.classList.toggle('is-done', i < stageIdx);
+    b.classList.toggle('is-active', i === stageIdx);
+  });
+  $('#theater-stage-badge').textContent = `Stage ${stageIdx + 1} / 5 · ${(stageIdx + 1) * 20}%`;
+  const box = $('#theater-code-body');
+  if (stageCodeData?.[task.key]) {
+    box.innerHTML = renderStageCodeCard(stageCodeData[task.key][stageIdx]);
+  }
+}
+
 function renderTheaterVideos(task) {
   const wrap = $('#theater-dual');
   const speed = Number($('#theater-speed').value) || 2;
@@ -347,7 +255,6 @@ function renderTheaterVideos(task) {
     ? task.views.slice(0, 2)
     : [task.views.find(v => v.id === activeExtraMode) || task.views[0]];
 
-  // Tear down previous videos cleanly so switching tasks never stalls bandwidth
   $$('video', wrap).forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); });
   $('#theater-sync-play').textContent = '▶ Play views together';
 
@@ -373,8 +280,66 @@ function renderTheaterVideos(task) {
   });
 }
 
-function setupRealWorldSection() {
-  // Visual thumbnail task strip
+function selectRealTask(taskKey) {
+  const task = REAL_TASKS.find(t => t.key === taskKey) || REAL_TASKS[0];
+  activeTaskKey = task.key;
+  activeExtraMode = 'dual';
+
+  $$('.task-thumb-btn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.task === task.key)));
+
+  $('#theater-title').textContent = task.name;
+  $('#theater-quote').textContent = task.instruction;
+  $('#theater-score-num').textContent = `${task.scores.ours.toFixed(1)}%`;
+  const delta = task.scores.ours - task.bestBaseline.score;
+  $('#theater-score-delta').textContent = `+${delta.toFixed(1)} pp vs. ${task.bestBaseline.name}`;
+
+  const extraBar = $('#theater-extra-views');
+  let btns = `<button type="button" data-view-mode="dual" class="active">Dual Views (1 + 2)</button>`;
+  task.views.slice(2).forEach(v => {
+    btns += `<button type="button" data-view-mode="${v.id}">${v.label}</button>`;
+  });
+  extraBar.innerHTML = btns;
+
+  $('#theater-subtasks').innerHTML = task.subs.map((s, i) => `
+    <button type="button" class="sub-btn ${i === 0 ? 'is-active' : ''}" data-sub-idx="${i}">
+      <b>${(i + 1) * 20}%</b>${s}
+    </button>
+  `).join('');
+
+  const methods = [
+    { name: 'SomaWAM', v: task.scores.ours, ours: true },
+    { name: 'GR00T N1.7', v: task.scores.groot },
+    { name: 'Fast-WAM', v: task.scores.fastwam },
+    { name: 'π₀.₅', v: task.scores.pi05 },
+    { name: 'Ψ₀', v: task.scores.psi0 },
+  ].sort((a, b) => b.v - a.v);
+  $('#theater-mini-bars').innerHTML = methods.map(m => `
+    <div class="mini-bar-row ${m.ours ? 'is-ours' : ''}">
+      <span>${m.name}</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${m.v}%"></div></div>
+      <span style="text-align:right;font-family:var(--mono)">${m.v.toFixed(1)}%</span>
+    </div>
+  `).join('');
+
+  updateTheaterStage(task, 0);
+  renderTheaterVideos(task);
+}
+
+function setupDemosSection() {
+  // Category tabs: Real-World Tasks (6) | Zero-Shot Generalization (3) | All Camera Views (17)
+  const dTabs = $$('[data-demo-tab]');
+  const dPanels = $$('[data-demo-panel]');
+  dTabs.forEach(tab => tab.addEventListener('click', () => {
+    const id = tab.dataset.demoTab;
+    dTabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+    dPanels.forEach(p => {
+      const hide = p.dataset.demoPanel !== id;
+      p.hidden = hide;
+      if (hide) $$('video', p).forEach(v => v.pause());
+    });
+  }));
+
+  // 6-Task Thumbnail Selector
   const strip = $('#task-strip');
   strip.innerHTML = REAL_TASKS.map((t, i) => `
     <button type="button" class="task-thumb-btn" data-task="${t.key}" aria-selected="${i === 0}">
@@ -435,7 +400,7 @@ function setupRealWorldSection() {
     $$('#theater-dual .spd-lbl').forEach(el => { el.textContent = `${sp}×`; });
   });
 
-  // Zero-Shot Generalization Cards (click-to-play poster facade — 0 video bytes until clicked)
+  // Zero-Shot Generalization Cards (click-to-play facade)
   $('#gen-grid').innerHTML = GENERALIZATION_CASES.map(g => `
     <article class="gen-card">
       <div class="video-media" data-facade-src="${g.src}" data-facade-poster="${g.poster}" data-facade-speed="${g.defaultSpeed}">
@@ -459,14 +424,14 @@ function setupRealWorldSection() {
             </select>
           </label>
         </div>
-        <h4 style="font:700 17px var(--sans)">${g.title}</h4>
+        <h4 style="font:700 16.5px var(--serif)">${g.title}</h4>
         <p style="font-size:13.5px;color:var(--ink-2);line-height:1.5">${g.desc}</p>
         <div class="gen-score">
           <div>
             <strong>${g.scores.ours.toFixed(1)}%</strong>
             <span style="display:block;font-size:11px;color:var(--muted)">SomaWAM progress</span>
           </div>
-          <div style="text-align:right;font-size:12.5px">
+          <div style="text-align:right;font-size:12px">
             <b style="display:block;color:var(--ink)">+${(g.scores.ours - g.bestBase.score).toFixed(1)} pp</b>
             <span style="color:var(--muted)">vs. ${g.bestBase.name} (${g.bestBase.score.toFixed(1)}%)</span>
           </div>
@@ -475,7 +440,7 @@ function setupRealWorldSection() {
     </article>
   `).join('');
 
-  // Complete 17-clip library wall (click-to-play poster facade — 0 video bytes until clicked)
+  // Complete 17-Clip Archive (click-to-play facade)
   const items = [];
   for (const t of REAL_TASKS) {
     const cat = ['carry_box', 'throw_trash', 'tidy_clothes', 'cabinet_to_table'].includes(t.key) ? 'loco' : 'manip';
@@ -516,6 +481,18 @@ function setupRealWorldSection() {
     </article>
   `).join('');
 
+  $('#gallery-filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    const f = btn.dataset.filter;
+    $$('#gallery-filters button').forEach(b => b.classList.toggle('active', b === btn));
+    $$('.video-card', grid).forEach(card => {
+      const show = f === 'all' || card.dataset.cat === f;
+      card.hidden = !show;
+      if (!show) $('video', card)?.pause();
+    });
+  });
+
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-play-facade]');
     if (!btn) return;
@@ -530,22 +507,20 @@ function setupRealWorldSection() {
     });
   });
 
-  $('#gallery-filters').addEventListener('click', e => {
-    const btn = e.target.closest('[data-filter]');
-    if (!btn) return;
-    const f = btn.dataset.filter;
-    $$('#gallery-filters button').forEach(b => b.classList.toggle('active', b === btn));
-    $$('.video-card', grid).forEach(card => {
-      const show = f === 'all' || card.dataset.cat === f;
-      card.hidden = !show;
-      if (!show) $('video', card)?.pause();
-    });
+  document.addEventListener('change', e => {
+    const sel = e.target.closest('[data-card-speed]');
+    if (!sel) return;
+    const card = sel.closest('.video-card, .gen-card');
+    const vid = $('video', card);
+    if (vid) vid.playbackRate = Number(sel.value);
+    const box = $('[data-facade-src]', card);
+    if (box) box.dataset.facadeSpeed = sel.value;
   });
 
   selectRealTask(REAL_TASKS[0].key);
 }
 
-// ------------------------------------------------------------------ 02 · Unified 3D G1 X-Ray Console
+// ------------------------------------------------------------------ ACT 4 · Unified 3D Unitree G1 X-Ray Console
 function setupXRayConsole() {
   const host = $('#xray-stage-host');
   if (!host) return;
@@ -562,10 +537,7 @@ function setupXRayConsole() {
       const scrub = $('#xray-scrubber');
       const scrubLbl = $('#xray-scrub-label');
       const playBtn = $('#xray-play-btn');
-
-      const meterIds = [
-        ['lArm', 'L Arm'], ['rArm', 'R Arm'], ['torso', 'Torso'], ['lLeg', 'L Leg'], ['rLeg', 'R Leg'],
-      ];
+      const meterKeys = ['lArm', 'rArm', 'torso', 'lLeg', 'rLeg'];
 
       xrayConsole = new XRayConsole(host, {
         onFrame: ({ frameIdx, data, timeline, loads, showTorque }) => {
@@ -576,8 +548,7 @@ function setupXRayConsole() {
           const sec = (frameIdx / (data.fps || 25)).toFixed(1);
           if (scrubLbl) scrubLbl.textContent = `t = ${sec} s · ${timeline.vals[frameIdx].posture}`;
 
-          // Update 5 physical regional torque load gauges
-          for (const [key] of meterIds) {
+          for (const key of meterKeys) {
             const v = Math.max(0, Math.min(1, loads[key] || 0));
             const bar = $(`#tm-${key}-bar`);
             const val = $(`#tm-${key}-val`);
@@ -591,7 +562,6 @@ function setupXRayConsole() {
       });
       await xrayConsole.ready;
 
-      // X-Ray continuous hardware <-> skeleton slider
       const xrSlider = $('#xray-slider');
       const xrVal = $('#xray-val-label');
       const updateXrLabel = v => {
@@ -604,20 +574,17 @@ function setupXRayConsole() {
       });
       updateXrLabel(0.72);
 
-      // Option toggles (Torque / Virtual Cams / Contacts)
       $$('[data-xray-opt]').forEach(btn => btn.addEventListener('click', () => {
         const next = btn.getAttribute('aria-pressed') !== 'true';
         btn.setAttribute('aria-pressed', String(next));
         xrayConsole.setOption(btn.dataset.xrayOpt, next);
       }));
 
-      // Camera preset pills
       $$('[data-cam-preset]').forEach(btn => btn.addEventListener('click', () => {
         $$('[data-cam-preset]').forEach(b => b.classList.toggle('active', b === btn));
         xrayConsole.setCamPreset(btn.dataset.camPreset);
       }));
 
-      // Play / Pause & Scrub & Moment jumps
       const setPlayUI = on => { playBtn.textContent = on ? 'Ⅱ' : '▶'; };
       playBtn?.addEventListener('click', () => {
         if (xrayConsole.playing) { xrayConsole.pause(); setPlayUI(false); }
@@ -644,7 +611,7 @@ function setupXRayConsole() {
       if (freeze || reducedMotion.matches) {
         xrayConsole.pause();
         setPlayUI(false);
-        if (freeze) xrayConsole.setFrame(Number(freeze) || 458);
+        if (freeze) xrayConsole.setFrame(Number(freeze) || 446);
       }
     } catch (err) {
       console.error('3D X-Ray console error:', err);
@@ -653,20 +620,11 @@ function setupXRayConsole() {
 
   new IntersectionObserver(entries => {
     if (entries[0]?.isIntersecting) mount();
-  }, { rootMargin: '400px' }).observe(host);
+  }, { rootMargin: '420px' }).observe(host);
 }
 
-// ------------------------------------------------------------------ 03 · Method Tabs + Checkpoint Predictions
-function setupMethodSection() {
-  const tabs = $$('[data-method-tab]');
-  const panels = $$('[data-method-panel]');
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    const id = tab.dataset.methodTab;
-    tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-    panels.forEach(p => { p.hidden = p.dataset.methodPanel !== id; });
-  }));
-
-  // Real Checkpoint 16-Step Prediction Scrubber
+// ------------------------------------------------------------------ ACT 4 · Real Checkpoint 16-Step Predictions
+function setupPredictions() {
   const tabsWrap = $('#pred-task-tabs');
   const slider = $('#pred-step-slider');
   const stepLbl = $('#pred-step-label');
@@ -718,7 +676,7 @@ function setupMethodSection() {
   renderPred();
 }
 
-// ------------------------------------------------------------------ 04 · SIMPLE Simulation Grid
+// ------------------------------------------------------------------ ACT 5 · SIMPLE Simulation Grid
 function setupSimGrid() {
   const grid = $('#sim-grid');
   if (!grid) return;
@@ -808,28 +766,8 @@ function setupSimGrid() {
   });
 }
 
-// ------------------------------------------------------------------ 05 · Quantitative Benchmarks & Tables
-function setupResultsSection() {
-  const simpleSorted = [...SIMPLE_TABLE].sort((a, b) => b.overall - a.overall);
-  $('#simple-bars').innerHTML = simpleSorted.map(r => `
-    <div class="cbar-row ${r.ours ? 'is-ours' : r.group === 'Code as policies' ? 'is-cap' : ''}">
-      <span class="cbar-label">${r.method}</span>
-      <div class="cbar-track"><div class="cbar-fill" style="width:${r.overall}%"></div></div>
-      <span class="cbar-val">${r.overall.toFixed(1)}%</span>
-    </div>
-  `).join('');
-
-  let lastG = '';
-  const t1 = [];
-  for (const r of SIMPLE_TABLE) {
-    if (r.group !== lastG && !r.ours) {
-      lastG = r.group;
-      t1.push(`<tr class="group-row"><td colspan="8">${r.group}</td></tr>`);
-    }
-    t1.push(`<tr class="${r.ours ? 'ours-row' : ''}"><td>${r.method}</td><td>${r.xmove}</td><td>${r.bend}</td><td>${r.hand}</td><td>${r.mobile}</td><td>${r.grasp}</td><td>${r.xmb}</td><td>${r.overall.toFixed(1)} ± ${r.std.toFixed(1)}</td></tr>`);
-  }
-  $('#table-simple-body').innerHTML = t1.join('');
-
+// ------------------------------------------------------------------ ACT 6 · Experiments (All Tables Visible)
+function setupExperimentsSection() {
   const realAvg = [
     { name: 'SomaWAM (ours)', v: 76.3, ours: true },
     { name: 'Fast-WAM', v: 55.0 },
@@ -854,12 +792,30 @@ function setupResultsSection() {
     <tr class="ours-row"><td>Average ± std</td><td>56.7 ± 2.0</td><td>39.6 ± 2.4</td><td>46.9 ± 2.2</td><td>45.1 ± 3.4</td><td>77.1 ± 1.8</td></tr>
   `;
 
+  const simpleSorted = [...SIMPLE_TABLE].sort((a, b) => b.overall - a.overall);
+  $('#simple-bars').innerHTML = simpleSorted.map(r => `
+    <div class="cbar-row ${r.ours ? 'is-ours' : r.group === 'Code as policies' ? 'is-cap' : ''}">
+      <span class="cbar-label">${r.method}</span>
+      <div class="cbar-track"><div class="cbar-fill" style="width:${r.overall}%"></div></div>
+      <span class="cbar-val">${r.overall.toFixed(1)}%</span>
+    </div>
+  `).join('');
+
+  let lastG = '';
+  const t1 = [];
+  for (const r of SIMPLE_TABLE) {
+    if (r.group !== lastG && !r.ours) {
+      lastG = r.group;
+      t1.push(`<tr class="group-row"><td colspan="8">${r.group}</td></tr>`);
+    }
+    t1.push(`<tr class="${r.ours ? 'ours-row' : ''}"><td>${r.method}</td><td>${r.xmove}</td><td>${r.bend}</td><td>${r.hand}</td><td>${r.mobile}</td><td>${r.grasp}</td><td>${r.xmb}</td><td>${r.overall.toFixed(1)} ± ${r.std.toFixed(1)}</td></tr>`);
+  }
+  $('#table-simple-body').innerHTML = t1.join('');
+
   $('#ablation-tables-wrap').innerHTML = ABLATION_GROUPS.map(grp => `
-    <div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <h4 style="font:700 15.5px var(--sans);color:var(--ink)">${grp.title}</h4>
-        <span style="font-size:12.5px;color:var(--muted)">${grp.note}</span>
-      </div>
+    <div class="ablation-item">
+      <h4>${grp.title}</h4>
+      <p>${grp.note}</p>
       <div class="table-scroll">
         <table class="paper-table">
           <thead><tr><th>Variant</th><th>L0</th><th>L1</th><th>L2</th><th>Overall</th><th>Δ (pp)</th></tr></thead>
@@ -872,44 +828,24 @@ function setupResultsSection() {
   `).join('');
 
   $('#real-ablation-bars').innerHTML = REAL_ABLATIONS.map(r => `
-    <div class="mini-bar-row ${r.ours ? 'is-ours' : ''}" style="grid-template-columns:130px 1fr 86px;font-size:13px">
+    <div class="mini-bar-row is-real-abl ${r.ours ? 'is-ours' : ''}">
       <span>${r.label}</span>
-      <div class="mini-bar-track" style="height:11px"><div class="mini-bar-fill" style="width:${r.score}%"></div></div>
-      <span style="font-family:var(--mono)">${r.score.toFixed(1)} ± ${r.std.toFixed(1)}</span>
+      <div class="mini-bar-track" style="height:10px"><div class="mini-bar-fill" style="width:${r.score}%"></div></div>
+      <span style="font-family:var(--mono);text-align:right">${r.score.toFixed(1)} ± ${r.std.toFixed(1)}</span>
     </div>
   `).join('');
-
-  const rTabs = $$('[data-res-tab]');
-  const rPanels = $$('[data-res-panel]');
-  rTabs.forEach(tab => tab.addEventListener('click', () => {
-    const id = tab.dataset.resTab;
-    rTabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-    rPanels.forEach(p => { p.hidden = p.dataset.resPanel !== id; });
-  }));
 }
 
-// ------------------------------------------------------------------ Card Speed Controls (no eager video preloading)
-function setupLazyVideos() {
-  document.addEventListener('change', e => {
-    const sel = e.target.closest('[data-card-speed]');
-    if (!sel) return;
-    const card = sel.closest('.video-card, .gen-card');
-    const vid = $('video', card);
-    if (vid) vid.playbackRate = Number(sel.value);
-    const box = $('[data-facade-src]', card);
-    if (box) box.dataset.facadeSpeed = sel.value;
-  });
-}
-
+// ------------------------------------------------------------------ Chrome: Sticky Left TOC Spy, Lightbox, BibTeX Copy
 function setupChrome() {
-  const links = $$('.topbar nav a');
+  const links = $$('.side-toc nav a');
   const targets = links.map(a => $(a.getAttribute('href'))).filter(Boolean);
   const spy = new IntersectionObserver(entries => {
     entries.forEach(e => {
       if (!e.isIntersecting) return;
       links.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === `#${e.target.id}`));
     });
-  }, { rootMargin: '-38% 0px -54% 0px' });
+  }, { rootMargin: '-22% 0px -68% 0px' });
   targets.forEach(t => spy.observe(t));
 
   const dialog = $('#figure-dialog');
@@ -930,7 +866,7 @@ function setupChrome() {
       await navigator.clipboard.writeText($('#citation-text').textContent);
       $('#copy-citation').textContent = 'Copied ✓';
       announce('BibTeX copied to clipboard.');
-      setTimeout(() => { $('#copy-citation').textContent = 'Copy citation'; }, 2200);
+      setTimeout(() => { $('#copy-citation').textContent = 'Copy BibTeX'; }, 2200);
     } catch {
       announce('Select and press Ctrl+C / ⌘C to copy.');
     }
@@ -938,11 +874,11 @@ function setupChrome() {
 }
 
 async function boot() {
-  setupHeroStage();
+  setupOverviewVideo();
   setupChrome();
   setupXRayConsole();
-  setupMethodSection();
-  setupResultsSection();
+  setupPredictions();
+  setupExperimentsSection();
   try {
     const [sc, sm] = await Promise.all([
       fetch('assets/data/stagecode.json').then(r => r.json()),
@@ -953,9 +889,8 @@ async function boot() {
   } catch (err) {
     console.warn('Metadata load warning:', err);
   }
-  setupRealWorldSection();
+  setupDemosSection();
   setupSimGrid();
-  setupLazyVideos();
 }
 
 boot();

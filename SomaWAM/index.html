@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fafaf7">
+  <meta name="theme-color" content="#f6f7fa">
   <meta name="description" content="SomaWAM: A body-grounded World Action Model unifying future video prediction, torque-aware skeletal maps, structured relation code, and whole-body humanoid control.">
-  <meta property="og:title" content="SomaWAM — Learning How the Body Meets the World">
+  <meta property="og:title" content="SomaWAM: Learning How the Body Meets the World">
   <meta property="og:description" content="Body-grounded humanoid World Action Model: 96.7% on SIMPLE, 76.3% across six real-world Unitree G1 tasks, 8.8 Hz on 1× RTX 4090.">
   <meta property="og:type" content="website">
-  <title>SomaWAM — Learning How the Body Meets the World</title>
+  <title>SomaWAM: Learning How the Body Meets the World</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/source-sans-3-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,36 +19,43 @@
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-  <a class="skip-link" href="#real-world">Skip to real-world demonstrations</a>
+  <a class="skip-link" href="#demos">Skip to robot demonstrations</a>
 
-  <header class="topbar">
-    <a class="wordmark" href="#top" aria-label="SomaWAM, back to top">
+  <!-- Compact mobile bar (hidden on desktop where sticky left TOC is active) -->
+  <header class="mobile-bar">
+    <a class="wordmark" href="#overview">
       <span class="torque-pill-mark" aria-hidden="true"></span>
       <span>Soma<b>WAM</b></span>
     </a>
-    <nav aria-label="Page sections">
-      <a href="#top">Video</a>
-      <a href="#real-world">Real World</a>
-      <a href="#generalization">Generalization</a>
-      <a href="#xray">3D X-Ray</a>
-      <a href="#method">Method</a>
-      <a href="#simulation">SIMPLE</a>
-      <a href="#results">Results</a>
-    </nav>
-    <a class="topbar-btn" href="#citation">BibTeX</a>
+    <a class="pill-btn" style="height:32px;padding:0 13px;font-size:13px" href="#cite">Cite</a>
   </header>
 
-  <main id="top">
-    <!-- HERO + IMMEDIATE OVERVIEW VIDEO -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="container">
-        <div class="hero-header">
-          <p class="hero-tag"><i aria-hidden="true"></i>Body-Grounded Humanoid World Action Model</p>
-          <h1 id="hero-title">
-            Soma<span class="brand">WAM</span>
-            <span class="colon-sub">Learning How the Body Meets the World</span>
-          </h1>
+  <div class="page-frame">
+    <!-- QUIET STICKY LEFT TOC -->
+    <aside class="side-toc" aria-label="On this page">
+      <p class="toc-kicker">On This Page</p>
+      <nav>
+        <a href="#overview" class="is-active">Overview</a>
+        <a href="#abstract">Abstract</a>
+        <a href="#demos">Demos</a>
+        <a href="#method">Method</a>
+        <a href="#evaluation">Evaluation</a>
+        <a href="#experiments">Experiments</a>
+        <a href="#cite">Cite</a>
+      </nav>
+    </aside>
 
+    <!-- MAIN EDITORIAL COLUMN -->
+    <main class="article-col">
+
+      <!-- ========================================================= ACT 1 · OVERVIEW -->
+      <section class="hero-sec" id="overview" aria-labelledby="hero-title">
+        <p class="hero-kicker"><span class="torque-pill-mark" aria-hidden="true"></span>Peking University · Humanoid World Action Model</p>
+        <h1 id="hero-title">
+          <span class="brand">SomaWAM</span>: Learning How the Body Meets the World
+        </h1>
+
+        <div class="hero-authors-block">
           <div class="authors" aria-label="Paper authors">
             <p class="author-row">
               <span><a href="https://wang-yinxi.github.io/" target="_blank" rel="noopener">Yinxi Wang</a><sup><span class="mk mk-ast">∗</span></sup></span>
@@ -65,488 +72,518 @@
               <span><a href="https://www.shanghangzhang.com/" target="_blank" rel="noopener">Shanghang Zhang</a></span>
             </p>
           </div>
-
           <div class="hero-meta-line">
             <span><sup><span class="mk mk-ast">∗</span></sup> Equal contribution &nbsp;·&nbsp; <sup><span class="mk mk-dag">†</span></sup> Project lead</span>
             <span class="affil"><span class="logo-pku" role="img" aria-label="Peking University"></span>Peking University</span>
           </div>
-
-          <div class="hero-actions">
-            <a class="btn primary" href="#real-world">
-              <svg viewBox="0 0 20 20"><path d="M6 4.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg>
-              Real-World Rollouts
-            </a>
-            <a class="btn" href="#xray">
-              <svg viewBox="0 0 20 20"><path d="M10 2.5 17 6.5v7L10 17.5 3 13.5v-7z M10 10l7-3.5 M10 10v7.5 M10 10 3 6.5"/></svg>
-              Interactive 3D G1 X-Ray
-            </a>
-            <a class="btn" href="#method">
-              <svg viewBox="0 0 20 20"><rect x="3" y="4" width="4" height="12" rx="1"/><rect x="8" y="4" width="4" height="12" rx="1"/><rect x="13" y="4" width="4" height="12" rx="1"/></svg>
-              Method &amp; Predictions
-            </a>
-            <a class="btn" href="#results">
-              <svg viewBox="0 0 20 20"><path d="M4 15V9 M10 15V5 M16 15v-4 M2.5 15.5h15"/></svg>
-              Benchmarks
-            </a>
-            <span class="btn pending" aria-disabled="true">
-              Paper &amp; Code <span class="btn-tag">Coming soon</span>
-            </span>
+          <div class="hero-pills">
+            <a class="pill-btn primary" href="#demos">Watch Demos</a>
+            <a class="pill-btn" href="#body-xray">3D Body X-Ray</a>
+            <a class="pill-btn" href="#experiments">Results</a>
+            <a class="pill-btn" href="#cite">Cite</a>
+            <span class="pill-btn pending" aria-disabled="true">Paper <span class="tag-soon">Soon</span></span>
+            <span class="pill-btn pending" aria-disabled="true">Code <span class="tag-soon">Soon</span></span>
           </div>
         </div>
 
-        <!-- VIDEO-FIRST HERO CENTERPIECE -->
-        <div class="hero-stage" id="overview-video">
-          <div class="hero-stage-bar">
-            <div class="mode-tabs" role="tablist" aria-label="Hero showcase mode">
-              <button type="button" role="tab" data-hero-tab="overview" aria-selected="true">Overview Video (4:59)</button>
-              <button type="button" role="tab" data-hero-tab="reel" aria-selected="false">6-Task Autonomous Wall</button>
-              <button type="button" role="tab" data-hero-tab="teaser" aria-selected="false">Paper Teaser</button>
-            </div>
-            <span class="hero-stage-note">Unitree G1 + Dex3-1 · SONIC v1.1 · Single Head RGB @ 8.8 Hz</span>
+        <!-- Clean, Full-Width Narrated Overview Video (0 bytes until clicked) -->
+        <div class="hero-video-wrap">
+          <div class="overview-video-box" id="overview-video-box">
+            <span class="hero-video-badge">Unitree G1 + Dex3-1 · Single Head RGB · 8.8 Hz</span>
+            <video id="hero-overview-video" controls playsinline preload="none" poster="assets/videos/overview.jpg">
+              <source data-src="assets/videos/overview.mp4" type="video/mp4">
+            </video>
+            <button type="button" class="vid-play-overlay" id="overview-play-cover" aria-label="Play 4:59 Narrated Overview Video">
+              <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+              <span class="play-cap">Play Narrated Overview · 4:59</span>
+            </button>
           </div>
+          <div class="chapter-strip" id="overview-chapters" role="group" aria-label="Jump to video chapter"></div>
+        </div>
+      </section>
 
-          <div class="hero-stage-body">
-            <div data-hero-panel="overview" class="overview-player-wrap">
-              <div class="overview-video-box" id="overview-video-box">
-                <video id="hero-overview-video" controls playsinline preload="none" poster="assets/videos/overview.jpg">
-                  <source data-src="assets/videos/overview.mp4" type="video/mp4">
-                </video>
-                <button type="button" class="vid-play-overlay is-lg" id="overview-play-cover" aria-label="Play 4:59 Narrated Overview Video">
-                  <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-                  <span class="play-cap">Play Narrated Overview · 4:59</span>
-                </button>
-              </div>
-              <div class="chapter-strip" id="overview-chapters" role="group" aria-label="Jump to video chapter"></div>
+      <!-- ========================================================= ACT 2 · ABSTRACT -->
+      <section class="abstract-sec" id="abstract" aria-labelledby="abstract-title">
+        <div class="ed-card abstract-card">
+          <p class="ed-kicker" id="abstract-title">Abstract</p>
+          <p>
+            Humanoid loco-manipulation requires understanding whole-body motion and physical interactions with the environment. Existing World Action Models (WAMs) jointly predict future video and actions, yet egocentric observations capture only part of the body and leave body–environment relationships implicit. We present <strong>SomaWAM</strong>, a body-grounded WAM built on a unified Mixture-of-Transformers architecture that extends joint video–action prediction with two complementary representations. First, we introduce <strong>multi-view 2D skeletal maps</strong> whose geometry encodes 21-keypoint whole-body kinematics and whose bone colors encode normalized joint-torque magnitudes, injected via batch-level stacking as training-time supervision so deployment remains strictly RGB-only. Second, we introduce a structured 60-slot <strong>Robot–Environment Relation Code</strong> predicted in parallel by a coding expert to capture current and anticipated posture, body-part contacts, and scene relations, bridging visual dynamics with whole-body control. Pretrained on 796 hours of humanoid data, SomaWAM achieves <strong>96.7%</strong> success on SIMPLE (+21.5 pp over Ψ₀) and <strong>76.3%</strong> average progress across six real-world Unitree G1 tasks (+21.3 pp over Fast-WAM), while running at <strong>8.8 Hz</strong> (113.7 ms) on a single RTX 4090.
+          </p>
+          <div class="kpi-strip" aria-label="Headline results">
+            <div class="kpi-item">
+              <strong>96.7%</strong>
+              <span>SIMPLE Benchmark</span>
+              <small>+21.5 pp vs. Ψ₀ · +12.1 pp vs. GPT-6 ICL</small>
             </div>
-
-            <div data-hero-panel="reel" hidden>
-              <div class="reel-strip" id="hero-reel-strip"></div>
-              <p style="margin-top:10px;text-align:center;font-size:13px;color:#9da8be">All six clips are autonomous real-world rollouts. Click any robot to inspect its multi-view theater and live relation code ↓</p>
+            <div class="kpi-item">
+              <strong>76.3%</strong>
+              <span>6 Real-World G1 Tasks</span>
+              <small>+21.3 pp avg. progress vs. Fast-WAM</small>
             </div>
-
-            <div data-hero-panel="teaser" hidden>
-              <button type="button" class="hero-teaser-btn" data-figure="assets/figures/teaser.jpg" data-caption="SomaWAM teaser: Unitree G1 performing six whole-body loco-manipulation tasks with torque-colored skeletal dynamics and structured relation code.">
-                <img src="assets/figures/teaser.jpg" alt="SomaWAM teaser figure">
-                <span class="expand-hint">Expand full-resolution teaser ↗</span>
-              </button>
+            <div class="kpi-item">
+              <strong>77.1%</strong>
+              <span>Zero-Shot Generalization</span>
+              <small>Unseen background, color &amp; soft shape</small>
+            </div>
+            <div class="kpi-item">
+              <strong>113.7 ms</strong>
+              <span>8.8 Hz on 1× RTX 4090</span>
+              <small>RGB-only deploy · 16-step chunks @ 50&nbsp;Hz</small>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- COMPACT HEADLINE KPI STRIP -->
-        <div class="kpi-bar" aria-label="Headline benchmark numbers">
-          <div class="kpi-cell">
-            <div class="kpi-num">96.7%</div>
-            <div class="kpi-title">SIMPLE Benchmark</div>
-            <div class="kpi-sub">+21.5 pp vs. Ψ₀ · +12.1 pp vs. GPT-6 ICL</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-num">76.3%</div>
-            <div class="kpi-title">6 Real-World G1 Tasks</div>
-            <div class="kpi-sub">+21.3 pp avg. progress over Fast-WAM</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-num">77.1%</div>
-            <div class="kpi-title">Zero-Shot Generalization</div>
-            <div class="kpi-sub">Background · Blue Box · Plush Doll</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-num">113.7 ms</div>
-            <div class="kpi-title">8.8 Hz on 1× RTX 4090</div>
-            <div class="kpi-sub">RGB-only inference · 16-step chunks @ 50&nbsp;Hz</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 01 · REAL-WORLD AUTONOMOUS ROLLOUTS (FRONT & CENTER!) -->
-    <section class="sec" id="real-world" aria-labelledby="real-title">
-      <div class="container">
-        <div class="sec-head">
+      <!-- ========================================================= ACT 3 · DEMOS -->
+      <section class="ed-sec" id="demos" aria-labelledby="demos-title">
+        <div class="ed-sec-head">
           <div>
-            <p class="sec-kicker"><b>01</b>Autonomous Real-World Deployment</p>
-            <h2 id="real-title">Six household whole-body tasks on Unitree G1</h2>
+            <h2 class="ed-sec-title" id="demos-title">Demos</h2>
+            <p class="ed-sec-sub">Autonomous real-world Unitree G1 rollouts combining locomotion, turning, kneeling, forceful pushing, and dexterous manipulation—all from onboard head RGB.</p>
           </div>
-          <p class="sec-deck">Pick any task below to watch synchronized multi-view autonomous rollouts paired with live 5-stage progress and frame-synced <strong>Relation Code</strong> (highlighting upcoming <code>next ≠ current</code> transitions).</p>
-        </div>
-
-        <div class="task-strip" id="task-strip" role="tablist" aria-label="Select real-world task"></div>
-
-        <div class="theater" aria-label="Multi-view real-world task theater">
-          <div class="theater-left">
-            <div class="theater-dual" id="theater-dual"></div>
-            <div class="theater-bar">
-              <div class="extra-views" id="theater-extra-views" role="group" aria-label="Camera view switcher"></div>
-              <div class="theater-controls">
-                <button type="button" class="sync-play-btn" id="theater-sync-play">▶ Play views together</button>
-                <label class="speed-dark">Speed
-                  <select id="theater-speed" aria-label="Task theater speed">
-                    <option value="1">1×</option>
-                    <option value="2" selected>2×</option>
-                    <option value="3">3×</option>
-                    <option value="4">4×</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div class="theater-right">
-            <div class="theater-head">
-              <h3 id="theater-title">Carry Box</h3>
-              <span class="theater-idx" id="theater-idx">Task 1 / 6</span>
-            </div>
-            <p class="theater-quote" id="theater-quote"></p>
-            <div class="skill-tags" id="theater-skills"></div>
-
-            <div class="subtasks-box">
-              <div class="subtasks-head">
-                <span>5 Atomic Subtasks (click to seek)</span>
-                <span id="theater-stage-badge" style="color:var(--violet)">Stage 1 / 5 · 20%</span>
-              </div>
-              <div class="subtasks-list" id="theater-subtasks"></div>
-            </div>
-
-            <div class="code-card">
-              <div class="code-card-head">
-                <strong>Live Relation Code</strong>
-                <span>synced to View 1 · next ≠ current highlighted</span>
-              </div>
-              <div class="code-card-body" id="theater-code-body"></div>
-            </div>
-
-            <div class="mini-score-box">
-              <div class="mini-score-head">
-                <span>Progress score (%, 3 runs × 20 trials)</span>
-                <span style="color:var(--violet)">#1 across all 6 tasks</span>
-              </div>
-              <div class="mini-bars" id="theater-mini-bars"></div>
-            </div>
+          <div class="demo-cat-tabs" role="tablist" aria-label="Demo categories">
+            <button type="button" role="tab" data-demo-tab="tasks" aria-selected="true">Real-World Tasks (6)</button>
+            <button type="button" role="tab" data-demo-tab="gen" aria-selected="false">Zero-Shot Generalization (3)</button>
+            <button type="button" role="tab" data-demo-tab="all" aria-selected="false">All Camera Views (17)</button>
           </div>
         </div>
 
-        <!-- Zero-Shot Generalization right beneath Real-World Theater -->
-        <div id="generalization" style="padding-top:64px">
-          <div class="sec-head">
-            <div>
-              <p class="sec-kicker"><b>02</b>Zero-Shot Generalization on Carry Box</p>
-              <h2>Robust to unseen scenes, colors, and deformable shapes</h2>
+        <!-- Tab 1: Interactive 6-Task Real-World Showcase -->
+        <div data-demo-panel="tasks">
+          <div class="task-strip" id="task-strip" role="tablist" aria-label="Select real-world task"></div>
+
+          <div class="ed-card demo-stage-card">
+            <div class="demo-stage-top">
+              <div class="demo-stage-title">
+                <h3 id="theater-title">Carry Box</h3>
+                <p id="theater-quote"></p>
+              </div>
+              <div class="demo-stage-score">
+                <strong id="theater-score-num">94.7%</strong>
+                <span id="theater-score-delta">+10.7 pp vs. GR00T N1.7</span>
+              </div>
             </div>
-            <p class="sec-deck">Evaluated directly from the Carry Box policy with zero additional fine-tuning—averaging <strong>77.1%</strong> progress score (+20.4 pp over Fast-WAM).</p>
+
+            <div class="demo-video-band">
+              <div class="theater-dual" id="theater-dual"></div>
+              <div class="theater-bar">
+                <div class="extra-views" id="theater-extra-views" role="group" aria-label="Camera angle selector"></div>
+                <div class="theater-controls">
+                  <button type="button" class="sync-play-btn" id="theater-sync-play">▶ Play views together</button>
+                  <label class="speed-dark">Speed
+                    <select id="theater-speed" aria-label="Playback speed">
+                      <option value="1">1×</option>
+                      <option value="2" selected>2×</option>
+                      <option value="3">3×</option>
+                      <option value="4">4×</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-meta-band">
+              <div>
+                <div class="subtasks-box">
+                  <div class="subtasks-head">
+                    <span>5 Atomic Subtasks (click to seek)</span>
+                    <span id="theater-stage-badge" style="color:var(--violet)">Stage 1 / 5 · 20%</span>
+                  </div>
+                  <div class="subtasks-list" id="theater-subtasks"></div>
+                </div>
+                <div class="mini-bars-inline" id="theater-mini-bars"></div>
+              </div>
+
+              <div class="code-card">
+                <div class="code-card-head">
+                  <strong>Live Relation Code</strong>
+                  <span>synced to View 1 · next ≠ current highlighted</span>
+                </div>
+                <div class="code-card-body" id="theater-code-body"></div>
+              </div>
+            </div>
           </div>
+        </div>
+
+        <!-- Tab 2: Zero-Shot Generalization (3 settings) -->
+        <div data-demo-panel="gen" hidden>
           <div class="gen-grid" id="gen-grid"></div>
         </div>
 
-        <!-- Browsable 17-Clip Library -->
-        <div class="library-toggle-bar">
-          <div>
-            <h3 style="font:800 20px var(--sans)">Complete Real-World Video Wall (17 Autonomous Clips)</h3>
-            <p style="font-size:13.5px;color:var(--muted);margin-top:2px">Every vetted multi-view camera angle across all 6 tasks and 3 generalization conditions.</p>
-          </div>
-          <div class="filter-pills" id="gallery-filters" role="group" aria-label="Filter clips">
+        <!-- Tab 3: Complete 17-Clip Camera Archive -->
+        <div data-demo-panel="all" hidden>
+          <div class="filter-pills" id="gallery-filters" role="group" aria-label="Filter camera clips">
             <button type="button" data-filter="all" class="active">All (17)</button>
             <button type="button" data-filter="loco">Locomotion &amp; Kneel (10)</button>
             <button type="button" data-filter="manip">Cart &amp; Wiping (4)</button>
             <button type="button" data-filter="gen">Generalization (3)</button>
           </div>
+          <div class="gallery-grid" id="real-gallery-grid"></div>
         </div>
-        <div class="gallery-grid" id="real-gallery-grid"></div>
-      </div>
-    </section>
+      </section>
 
-    <!-- 03 · SINGLE UNIFIED 3D UNITREE G1 X-RAY & TELEMETRY CONSOLE -->
-    <section class="sec" id="xray" aria-labelledby="xray-title">
-      <div class="container">
-        <div class="sec-head">
+      <!-- ========================================================= ACT 4 · METHOD -->
+      <section class="ed-sec" id="method" aria-labelledby="method-title">
+        <div class="ed-sec-head">
           <div>
-            <p class="sec-kicker"><b>03</b>Inside the Mind of SomaWAM · Interactive 3D</p>
-            <h2 id="xray-title">Whole-Body Torque X-Ray &amp; Live Relation Code</h2>
-          </div>
-          <p class="sec-deck">Drag the <strong>X-Ray slider</strong> to peel back the Unitree G1’s titanium shell on a real Carry Box trajectory—inspecting how 21-keypoint torque maps, dual virtual views, regional joint loads, and 60-slot relation code lock together in one frame.</p>
-        </div>
-
-        <div class="xray-console" aria-label="Interactive 3D Unitree G1 X-Ray and live telemetry console">
-          <div class="xray-topbar">
-            <div class="xray-slider-wrap">
-              <label for="xray-slider">X-RAY</label>
-              <input id="xray-slider" type="range" min="0" max="100" value="72">
-              <span id="xray-val-label">X-Ray 72%</span>
-            </div>
-            <div class="xray-pills" role="group" aria-label="3D overlay toggles">
-              <button type="button" data-xray-opt="torque" aria-pressed="true">Torque Heatmap</button>
-              <button type="button" data-xray-opt="cameras" aria-pressed="true">Ego &amp; Back Cams</button>
-              <button type="button" data-xray-opt="contacts" aria-pressed="true">3D Contacts</button>
-            </div>
-          </div>
-
-          <div class="xray-grid">
-            <div class="xray-stage-wrap">
-              <div class="stage-host" id="xray-stage-host" aria-label="Interactive 3D Unitree G1 physical replay"></div>
-              <div class="xray-cam-pills" role="group" aria-label="Camera viewpoint">
-                <button type="button" data-cam-preset="orbit" class="active">3/4 Orbit</button>
-                <button type="button" data-cam-preset="side">Side</button>
-                <button type="button" data-cam-preset="kneel">Kneel Zoom</button>
-                <button type="button" data-cam-preset="top">Top</button>
-              </div>
-              <span class="xray-hint">Drag to orbit 360° · double-click to reset view</span>
-            </div>
-
-            <div class="xray-telemetry">
-              <div class="tel-maps">
-                <div class="tel-map-box">
-                  <div class="tel-map-head"><span style="color:#38bdf8">Ego View</span><span>21 kp</span></div>
-                  <svg id="xray-ego-svg" viewBox="0 0 1 1" aria-label="Live ego skeletal map"></svg>
-                </div>
-                <div class="tel-map-box">
-                  <div class="tel-map-head"><span style="color:#c084fc">Back View</span><span>21 kp</span></div>
-                  <svg id="xray-back-svg" viewBox="0 0 1 1" aria-label="Live back skeletal map"></svg>
-                </div>
-              </div>
-
-              <div class="tel-torques">
-                <div class="tel-torques-head">
-                  <span>Joint Torque Load (% Limit Lⱼ)</span>
-                  <span style="color:#fbbf24">Peak = 35%</span>
-                </div>
-                <div class="torque-meters">
-                  <div class="tm-item"><div class="tm-lbl">L Arm</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-lArm-bar"></div></div><div class="tm-val" id="tm-lArm-val">0%</div></div>
-                  <div class="tm-item"><div class="tm-lbl">R Arm</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-rArm-bar"></div></div><div class="tm-val" id="tm-rArm-val">0%</div></div>
-                  <div class="tm-item"><div class="tm-lbl">Torso</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-torso-bar"></div></div><div class="tm-val" id="tm-torso-val">0%</div></div>
-                  <div class="tm-item"><div class="tm-lbl">L Leg</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-lLeg-bar"></div></div><div class="tm-val" id="tm-lLeg-val">0%</div></div>
-                  <div class="tm-item"><div class="tm-lbl">R Leg</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-rLeg-bar"></div></div><div class="tm-val" id="tm-rLeg-val">0%</div></div>
-                </div>
-              </div>
-
-              <div class="code-card">
-                <div class="code-card-head">
-                  <strong>Live 60-Slot Relation Code</strong>
-                  <span>current → next (1 s horizon)</span>
-                </div>
-                <div class="code-card-body" id="xray-code-body"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="xray-footer">
-            <button type="button" class="xray-play-btn" id="xray-play-btn" aria-label="Play or pause 3D replay">Ⅱ</button>
-            <div class="xray-scrub">
-              <input id="xray-scrubber" type="range" min="195" max="565" value="245" step="1" aria-label="Scrub 3D replay frame">
-              <span id="xray-scrub-label">t = 9.8 s · stand</span>
-            </div>
-            <div class="xray-moments" id="xray-moments" role="group" aria-label="Jump to physical event">
-              <button type="button" data-frame="245" data-cam="orbit" class="active">1. Lift Box</button>
-              <button type="button" data-frame="340" data-cam="side">2. Turn &amp; Walk</button>
-              <button type="button" data-frame="446" data-cam="kneel">3. Anticipate Kneel</button>
-              <button type="button" data-frame="468" data-cam="kneel">4. Kneel &amp; Place</button>
-            </div>
+            <h2 class="ed-sec-title" id="method-title">Method</h2>
+            <p class="ed-sec-sub">How SomaWAM grounds visual world prediction in whole-body torque dynamics and explicit body–environment contacts—without adding sensing overhead at deployment.</p>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- 04 · METHOD, REAL CHECKPOINT PREDICTIONS & EFFICIENT DEPLOYMENT -->
-    <section class="sec" id="method" aria-labelledby="method-title">
-      <div class="container">
-        <div class="sec-head">
+        <!-- Method Card 1: Motivation / The Gap + Teaser Figure -->
+        <article class="ed-card">
+          <p class="ed-kicker">Motivation</p>
+          <h3>Bridging Visual Prediction and Whole-Body Embodiment</h3>
+          <p class="ed-prose">
+            Standard World Action Models condition control solely on egocentric future video. On a humanoid robot, however, head-mounted RGB rarely observes the torso, knees, or feet, provides no direct cue of actuator torque load, and leaves physical contacts implicit. <strong>SomaWAM</strong> closes this gap by coupling visual future prediction with two explicit body-grounded representations during learning.
+          </p>
+          <div class="two-col-grid">
+            <div class="sub-card">
+              <h4>What Egocentric WAMs Miss</h4>
+              <p>Lower-body posture transitions (standing → squatting → kneeling), knee-to-floor support contacts, and torque peaks during heavy lifting or cart pushing occur largely outside the head camera’s field of view.</p>
+            </div>
+            <div class="sub-card is-accent">
+              <h4>How SomaWAM Grounds the Body</h4>
+              <p>Jointly supervises the World Expert with <strong>torque-colored Ego &amp; Back skeletal maps</strong> (training only) and predicts a <strong>60-slot parallel Relation Code</strong> capturing current and anticipated body–environment contacts.</p>
+            </div>
+          </div>
+          <button class="ed-figure-btn" type="button" data-figure="assets/figures/teaser.jpg" data-caption="SomaWAM teaser: Unitree G1 performing six whole-body household tasks grounded by torque-colored skeletal dynamics and structured relation code.">
+            <img src="assets/figures/teaser.jpg" alt="SomaWAM overview teaser figure" loading="lazy">
+            <span class="ed-fig-cap">
+              <span>Overview of SomaWAM across six real-world Unitree G1 loco-manipulation tasks, torque-colored skeletal dynamics, and structured body–environment relations.</span>
+              <b>Expand ↗</b>
+            </span>
+          </button>
+        </article>
+
+        <!-- Method Card 2: Three-Expert MoT Architecture + Method Figure -->
+        <article class="ed-card">
+          <p class="ed-kicker">Model Architecture</p>
+          <h3>Unified Three-Expert Mixture-of-Transformers</h3>
+          <p class="ed-prose">
+            SomaWAM integrates three specialized transformer experts interacting through layer-wise <strong>Cross-Expert Attention</strong>: a <strong>Whole-Body World Expert</strong> (Wan2.2-5B) predicting future RGB frames and multi-view skeletal maps, a <strong>Coding Expert</strong> (Qwen3-VL-4B) decoding all 60 relation slots in parallel, and a flow-matching <strong>Action Expert</strong> (300M DiT) outputting 16-step whole-body action chunks at 50&nbsp;Hz for the lower-body RL tracker (SONIC v1.1 / AMO).
+          </p>
+          <button class="ed-figure-btn" type="button" data-figure="assets/figures/method.png" data-caption="SomaWAM Framework: (a) Three-Expert MoT with Cross-Expert Attention; (b) 21-keypoint torque-colored skeletal maps; (c) 60-slot Robot–Environment Relation Code.">
+            <img src="assets/figures/method.png" alt="SomaWAM framework architecture diagram" loading="lazy">
+            <span class="ed-fig-cap">
+              <span>(a) Unified MoT with Cross-Expert Attention; (b) 21-keypoint torque-colored skeletal maps; (c) Robot–Environment Relation Code bridging perception and action.</span>
+              <b>Expand ↗</b>
+            </span>
+          </button>
+        </article>
+
+        <!-- Method Card 3: Torque-Colored Multi-View Skeletal Maps + Interactive 3D G1 X-Ray -->
+        <article class="ed-card" id="body-xray">
+          <p class="ed-kicker">Body Dynamics · Interactive 3D</p>
+          <h3>Multi-View Torque-Colored Skeletal Maps</h3>
+          <p class="ed-prose">
+            To teach the World Expert whole-body kinematics and effort without extra sensors at runtime, we project 21 semantic keypoints into both the robot’s <strong>egocentric view</strong> and a virtual <strong>back-tracking view</strong>, coloring each bone by its normalized joint torque (<code>|τⱼ| / Lⱼ</code>, clipped at 35%). Rather than tiling views into one image (which degrades SIMPLE by −20.1 pp), RGB and skeletal streams are <strong>stacked along the batch dimension</strong> with learned AdaLN view embeddings and joint cross-view attention every 3rd layer.
+          </p>
+          <p class="ed-prose" style="margin-top:8px;font-size:14px;color:var(--muted)">
+            Explore a real Unitree G1 <em>Carry Box</em> trajectory below: drag the <strong>X-Ray slider</strong> to inspect the torque-colored skeleton, live Ego &amp; Back 2D maps, regional torque meters, and frame-locked Relation Code.
+          </p>
+
+          <div class="xray-console" aria-label="Interactive 3D Unitree G1 X-Ray and live telemetry console">
+            <div class="xray-topbar">
+              <div class="xray-slider-wrap">
+                <label for="xray-slider">X-RAY</label>
+                <input id="xray-slider" type="range" min="0" max="100" value="72">
+                <span id="xray-val-label">X-Ray 72%</span>
+              </div>
+              <div class="xray-pills" role="group" aria-label="3D overlay toggles">
+                <button type="button" data-xray-opt="torque" aria-pressed="true">Torque Heatmap</button>
+                <button type="button" data-xray-opt="cameras" aria-pressed="true">Ego &amp; Back Cams</button>
+                <button type="button" data-xray-opt="contacts" aria-pressed="true">3D Contacts</button>
+              </div>
+            </div>
+
+            <div class="xray-grid">
+              <div class="xray-stage-wrap">
+                <div class="stage-host" id="xray-stage-host" aria-label="Interactive 3D Unitree G1 physical replay"></div>
+                <div class="xray-cam-pills" role="group" aria-label="Camera viewpoint">
+                  <button type="button" data-cam-preset="orbit" class="active">3/4 Orbit</button>
+                  <button type="button" data-cam-preset="side">Side</button>
+                  <button type="button" data-cam-preset="kneel">Kneel Zoom</button>
+                  <button type="button" data-cam-preset="top">Top</button>
+                </div>
+                <span class="xray-hint">Drag to orbit · double-click to reset</span>
+              </div>
+
+              <div class="xray-telemetry">
+                <div class="tel-maps">
+                  <div class="tel-map-box">
+                    <div class="tel-map-head"><span style="color:#38bdf8">Ego View</span><span>21 kp</span></div>
+                    <svg id="xray-ego-svg" viewBox="0 0 1 1" aria-label="Live ego skeletal map"></svg>
+                  </div>
+                  <div class="tel-map-box">
+                    <div class="tel-map-head"><span style="color:#c084fc">Back View</span><span>21 kp</span></div>
+                    <svg id="xray-back-svg" viewBox="0 0 1 1" aria-label="Live back skeletal map"></svg>
+                  </div>
+                </div>
+
+                <div class="tel-torques">
+                  <div class="tel-torques-head">
+                    <span>Joint Torque Load (% Limit Lⱼ)</span>
+                    <span style="color:#fbbf24">Peak = 35%</span>
+                  </div>
+                  <div class="torque-meters">
+                    <div class="tm-item"><div class="tm-lbl">L Arm</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-lArm-bar"></div></div><div class="tm-val" id="tm-lArm-val">0%</div></div>
+                    <div class="tm-item"><div class="tm-lbl">R Arm</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-rArm-bar"></div></div><div class="tm-val" id="tm-rArm-val">0%</div></div>
+                    <div class="tm-item"><div class="tm-lbl">Torso</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-torso-bar"></div></div><div class="tm-val" id="tm-torso-val">0%</div></div>
+                    <div class="tm-item"><div class="tm-lbl">L Leg</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-lLeg-bar"></div></div><div class="tm-val" id="tm-lLeg-val">0%</div></div>
+                    <div class="tm-item"><div class="tm-lbl">R Leg</div><div class="tm-bar-outer"><div class="tm-bar-inner" id="tm-rLeg-bar"></div></div><div class="tm-val" id="tm-rLeg-val">0%</div></div>
+                  </div>
+                </div>
+
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <strong>Live 60-Slot Relation Code</strong>
+                    <span>current → next (1 s)</span>
+                  </div>
+                  <div class="code-card-body" id="xray-code-body"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="xray-footer">
+              <button type="button" class="xray-play-btn" id="xray-play-btn" aria-label="Play or pause 3D replay">Ⅱ</button>
+              <div class="xray-scrub">
+                <input id="xray-scrubber" type="range" min="195" max="565" value="245" step="1" aria-label="Scrub 3D replay frame">
+                <span id="xray-scrub-label">t = 9.8 s · stand</span>
+              </div>
+              <div class="xray-moments" id="xray-moments" role="group" aria-label="Jump to physical event">
+                <button type="button" data-frame="245" data-cam="orbit" class="active">1. Lift Box</button>
+                <button type="button" data-frame="340" data-cam="side">2. Turn &amp; Walk</button>
+                <button type="button" data-frame="446" data-cam="kneel">3. Anticipate Kneel</button>
+                <button type="button" data-frame="468" data-cam="kneel">4. Kneel &amp; Place</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Method Card 4: 60-Slot Parallel Robot-Environment Relation Code -->
+        <article class="ed-card">
+          <p class="ed-kicker">Structured Body–World Bridge</p>
+          <h3>60-Slot Parallel Robot–Environment Relation Code</h3>
+          <p class="ed-prose">
+            Free-form natural language varies in phrasing and requires slow autoregressive decoding (<strong>1.75 s</strong> per step). Instead, SomaWAM’s Coding Expert predicts a fixed <strong>60-slot Python-style schema in a single parallel forward pass</strong>—achieving <strong>+4.4 pp</strong> higher SIMPLE success rate at <strong>15× lower latency</strong>. Every slot tracks both current state and anticipated transitions within a 1-second horizon (<code>next ≠ current</code>), annotated offline from recorded RGB, skeletal maps, and kinematic contacts across all 796 hours of training data.
+          </p>
+          <div class="three-col-grid">
+            <div class="sub-card is-blue">
+              <span class="step-num">01</span>
+              <h4>Posture (2 slots)</h4>
+              <p>Encodes current and anticipated whole-body stance (<code>stand</code>, <code>walk</code>, <code>squat</code>, <code>kneeling</code>) so the action expert prepares weight shifts ahead of contact.</p>
+            </div>
+            <div class="sub-card is-accent">
+              <span class="step-num">02</span>
+              <h4>Body Contacts (52 slots)</h4>
+              <p>13 body parts × current &amp; <code>_next</code> × <code>touch(entity, mode)</code>, unifying manipulation (<code>grasp</code>, <code>push</code>) and whole-body support (<code>support</code>).</p>
+            </div>
+            <div class="sub-card is-green">
+              <span class="step-num">03</span>
+              <h4>Scene Relations (6 slots)</h4>
+              <p>Two object–relation–object triplets (e.g., <code>box on low_table</code>) grounding goal progress independently of viewpoint or object appearance.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Method Card 5: Real Checkpoint 16-Step World Model Predictions -->
+        <article class="ed-card">
+          <p class="ed-kicker">World Model Fidelity</p>
+          <h3>Real Checkpoint 16-Step Future Predictions</h3>
+          <p class="ed-prose">
+            Scrub through actual validation rollouts from our trained SomaWAM checkpoint below. Across unseen trials, the Whole-Body World Expert accurately forecasts future head RGB alongside batch-stacked Ego and Back skeletal maps—reaching <strong>95.5%</strong> Ego PCK@10px, <strong>95.0%</strong> Back PCK@10px, <strong>98.5%</strong> Relation Slot Accuracy, and <strong>93.9%</strong> Contact F1.
+          </p>
+
+          <div class="pred-toolbar">
+            <div class="pred-task-tabs" id="pred-task-tabs" role="group" aria-label="Select rollout task"></div>
+            <div class="pred-step-ctl">
+              <button type="button" class="pred-play-btn" id="pred-play-btn">▶ Play rollout</button>
+              <input id="pred-step-slider" type="range" min="0" max="15" value="8" step="1" aria-label="Scrub predicted future step">
+              <span class="pred-step-label" id="pred-step-label">t + 9 (+180 ms)</span>
+            </div>
+          </div>
+
+          <div class="pred-grid">
+            <div class="pred-stream">
+              <div class="pred-stream-head"><span>Head RGB Future</span><span style="color:var(--cobalt)">World stream</span></div>
+              <div class="pred-pair">
+                <figure class="is-pred"><img id="pred-img-rgb-pr" alt="Predicted future head RGB"><figcaption>Predicted</figcaption></figure>
+                <figure><img id="pred-img-rgb-gt" alt="Ground-truth head RGB"><figcaption>GT</figcaption></figure>
+              </div>
+            </div>
+            <div class="pred-stream">
+              <div class="pred-stream-head"><span>Ego Skeletal Map</span><span style="color:var(--cobalt)">Batch-stacked view</span></div>
+              <div class="pred-pair">
+                <figure class="is-pred"><img id="pred-img-ego-pr" alt="Predicted ego skeletal map"><figcaption>Predicted</figcaption></figure>
+                <figure><img id="pred-img-ego-gt" alt="Ground-truth ego skeletal map"><figcaption>GT</figcaption></figure>
+              </div>
+            </div>
+            <div class="pred-stream">
+              <div class="pred-stream-head"><span>Back Skeletal Map</span><span style="color:var(--violet)">Batch-stacked view</span></div>
+              <div class="pred-pair">
+                <figure class="is-pred"><img id="pred-img-back-pr" alt="Predicted back skeletal map"><figcaption>Predicted</figcaption></figure>
+                <figure><img id="pred-img-back-gt" alt="Ground-truth back skeletal map"><figcaption>GT</figcaption></figure>
+              </div>
+            </div>
+          </div>
+
+          <div class="pred-metrics-row">
+            <div class="pred-metric-chip"><strong id="pm-ego">96.2%</strong><span>Ego PCK@10px (Val Avg 95.5%)</span></div>
+            <div class="pred-metric-chip"><strong id="pm-back">95.8%</strong><span>Back PCK@10px (Val Avg 95.0%)</span></div>
+            <div class="pred-metric-chip"><strong id="pm-slot">97.9%</strong><span>Relation Slot Acc (Val Avg 98.5%)</span></div>
+            <div class="pred-metric-chip"><strong id="pm-f1">88.2%</strong><span>Contact F1 (Val Avg 93.9%)</span></div>
+          </div>
+        </article>
+
+        <!-- Method Card 6: Staged Training & Real-Time Deployment -->
+        <article class="ed-card">
+          <p class="ed-kicker">Training &amp; Deployment</p>
+          <h3>Training-Time Supervision for 8.8 Hz RGB-Only Control</h3>
+          <p class="ed-prose">
+            Because skeletal maps are supervised strictly during training through a dual-pass objective, deployment requires only the robot’s onboard head RGB camera—avoiding a 2.1× slowdown (237.9 ms) from denoising skeletal maps online while improving control accuracy by <strong>+3.0 pp</strong>.
+          </p>
+          <div class="three-col-grid">
+            <div class="sub-card">
+              <span class="step-num">01</span>
+              <h4>796 h Humanoid Pretraining</h4>
+              <p>Pretrains the Whole-Body World Expert and Coding Expert on 796 hours of humanoid trajectories paired with offline skeletal maps and relation code.</p>
+            </div>
+            <div class="sub-card">
+              <span class="step-num">02</span>
+              <h4>Dual-Pass MoT Training</h4>
+              <p><strong>Pass 1</strong> jointly denoises future RGB + Ego/Back skeletal maps; <strong>Pass 2</strong> runs RGB-only to feed detached features into Coding and Action experts.</p>
+            </div>
+            <div class="sub-card is-accent">
+              <span class="step-num">03</span>
+              <h4>113.7 ms Real-Time Deploy</h4>
+              <p>Compiled inference runs at <strong>8.8 Hz</strong> (2.52× speedup over eager 286.2 ms) on 1× RTX 4090, streaming 16-step 50&nbsp;Hz whole-body chunks to SONIC v1.1.</p>
+            </div>
+          </div>
+          <div class="mini-bars-inline" style="margin-top:18px">
+            <div class="mini-bar-row is-latency"><span>Natural language code</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#d97706"></div></div><span style="font-family:var(--mono);text-align:right">1,750 ms</span></div>
+            <div class="mini-bar-row is-latency"><span>Eager SomaWAM</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:48%"></div></div><span style="font-family:var(--mono);text-align:right">286.2 ms</span></div>
+            <div class="mini-bar-row is-latency"><span>+ Skeletal at inference</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:40%"></div></div><span style="font-family:var(--mono);text-align:right">237.9 ms</span></div>
+            <div class="mini-bar-row is-latency is-ours"><span>SomaWAM (deployed)</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:19%"></div></div><span style="font-family:var(--mono);text-align:right">113.7 ms</span></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ========================================================= ACT 5 · EVALUATION SETUP & SIMULATION -->
+      <section class="ed-sec" id="evaluation" aria-labelledby="eval-title">
+        <div class="ed-sec-head">
           <div>
-            <p class="sec-kicker"><b>04</b>Method &amp; World Model Predictions</p>
-            <h2 id="method-title">Body-grounded Mixture-of-Transformers</h2>
-          </div>
-          <p class="sec-deck">Three specialized experts couple visual world dynamics, torque-aware body kinematics, parallel relation code, and 50 Hz whole-body action chunks—requiring <strong>RGB only</strong> at deployment.</p>
-        </div>
-
-        <div class="abstract-card">
-          <p><strong>Abstract.</strong> Humanoid loco-manipulation requires understanding whole-body motion and physical interactions with the environment. Existing World Action Models (WAMs) jointly predict future video and actions, yet egocentric observations capture only part of the body and leave body–environment relationships implicit. <strong>SomaWAM</strong> extends joint video–action prediction with two complementary representations inside a unified Mixture-of-Transformers architecture: (1) <strong>multi-view 2D skeletal maps</strong> whose geometry encodes 21-keypoint kinematics and whose bone colors encode normalized joint-torque magnitudes, injected via batch-level stacking as training-time supervision; and (2) a structured 60-slot <strong>Robot–Environment Relation Code</strong> predicted in parallel by a coding expert to bridge visual dynamics and whole-body control. Pretrained on 796 hours of humanoid data, SomaWAM achieves <strong>96.7%</strong> on SIMPLE (+21.5 pp over Ψ₀) and <strong>76.3%</strong> across six real-world Unitree G1 tasks (+21.3 pp over Fast-WAM).</p>
-        </div>
-
-        <button class="method-fig-card" type="button" data-figure="assets/figures/method.png" data-caption="SomaWAM Framework: (a) Three-expert MoT with Cross-Expert Attention; (b) 21-keypoint torque-colored skeletal maps; (c) Robot–Environment Relation Code.">
-          <img src="assets/figures/method.png" alt="SomaWAM framework diagram" loading="lazy">
-          <span class="expand-hint">Click to expand full-resolution framework figure ↗</span>
-        </button>
-
-        <div class="method-tabs-shell">
-          <div class="method-tabs-bar" role="tablist" aria-label="Method deep dive tabs">
-            <button type="button" role="tab" data-method-tab="pred" aria-selected="true">Real Checkpoint Predictions (16-Step Rollout)</button>
-            <button type="button" role="tab" data-method-tab="code" aria-selected="false">60-Slot Parallel Relation Code</button>
-            <button type="button" role="tab" data-method-tab="infer" aria-selected="false">Training-Only Supervision → 8.8 Hz RGB-Only Deploy</button>
-          </div>
-
-          <!-- Tab 1: Real Checkpoint 16-Step Prediction Scrubber -->
-          <div class="method-tab-panel" data-method-panel="pred">
-            <div class="pred-toolbar">
-              <div class="pred-task-tabs" id="pred-task-tabs" role="group" aria-label="Select task rollout"></div>
-              <div class="pred-step-ctl">
-                <button type="button" class="pred-play-btn" id="pred-play-btn">▶ Play rollout</button>
-                <input id="pred-step-slider" type="range" min="0" max="15" value="8" step="1" aria-label="Scrub predicted future step">
-                <span class="pred-step-label" id="pred-step-label">t + 9 (+180 ms)</span>
-              </div>
-            </div>
-
-            <div class="pred-grid">
-              <div class="pred-stream">
-                <div class="pred-stream-head"><span>Head RGB Future</span><span style="color:var(--cobalt)">World stream</span></div>
-                <div class="pred-pair">
-                  <figure class="is-pred"><img id="pred-img-rgb-pr" alt="Predicted future head RGB"><figcaption>Predicted</figcaption></figure>
-                  <figure><img id="pred-img-rgb-gt" alt="Ground-truth head RGB"><figcaption>GT</figcaption></figure>
-                </div>
-              </div>
-              <div class="pred-stream">
-                <div class="pred-stream-head"><span>Ego Skeletal Map</span><span style="color:var(--cobalt)">Batch-stacked view</span></div>
-                <div class="pred-pair">
-                  <figure class="is-pred"><img id="pred-img-ego-pr" alt="Predicted ego skeletal map"><figcaption>Predicted</figcaption></figure>
-                  <figure><img id="pred-img-ego-gt" alt="Ground-truth ego skeletal map"><figcaption>GT</figcaption></figure>
-                </div>
-              </div>
-              <div class="pred-stream">
-                <div class="pred-stream-head"><span>Back Skeletal Map</span><span style="color:var(--violet)">Batch-stacked view</span></div>
-                <div class="pred-pair">
-                  <figure class="is-pred"><img id="pred-img-back-pr" alt="Predicted back skeletal map"><figcaption>Predicted</figcaption></figure>
-                  <figure><img id="pred-img-back-gt" alt="Ground-truth back skeletal map"><figcaption>GT</figcaption></figure>
-                </div>
-              </div>
-            </div>
-
-            <div class="pred-metrics-row">
-              <div class="pred-metric-chip"><strong id="pm-ego">96.2%</strong><span>Ego PCK@10px (Val Avg 95.5%)</span></div>
-              <div class="pred-metric-chip"><strong id="pm-back">95.8%</strong><span>Back PCK@10px (Val Avg 95.0%)</span></div>
-              <div class="pred-metric-chip"><strong id="pm-slot">97.9%</strong><span>Relation Slot Acc (Val Avg 98.5%)</span></div>
-              <div class="pred-metric-chip"><strong id="pm-f1">88.2%</strong><span>Contact F1 (Val Avg 93.9%)</span></div>
-            </div>
-          </div>
-
-          <!-- Tab 2: Relation Code Design -->
-          <div class="method-tab-panel" data-method-panel="code" hidden>
-            <div class="two-col-cards">
-              <div class="info-box">
-                <h4>Why Structured 60-Slot Code Instead of Natural Language?</h4>
-                <p>Free-form natural language varies in phrasing and length, requiring slow autoregressive decoding (<strong>1.75 s</strong> per decision step). SomaWAM’s Coding Expert (Qwen3-VL-4B) predicts all <strong>60 single-token slots in parallel in one forward pass</strong>—achieving <strong>+4.4 pp</strong> higher SIMPLE success rate at <strong>15× lower latency</strong> (113.7 ms).</p>
-                <ul>
-                  <li><strong>Posture (2 slots):</strong> current and anticipated whole-body stance (<code>stand</code>, <code>walk</code>, <code>squat</code>, <code>kneeling</code>).</li>
-                  <li><strong>Body Contacts (52 slots):</strong> 13 semantic body parts × current/<code>_next</code> × <code>touch(entity, mode)</code> unifying manipulation (<code>grasp</code>, <code>push</code>) and support (<code>support</code>).</li>
-                  <li><strong>Scene Relations (6 slots):</strong> two object–relation–object triplets (e.g., <code>box on table</code>).</li>
-                </ul>
-              </div>
-              <div class="info-box">
-                <h4>Offline Annotation &amp; Cross-Expert Bridge</h4>
-                <p>Because no physical sensor directly records semantic contact graphs, we annotate trajectories offline with GPT-6 Astra using only recorded RGB frames, skeletal maps, and kinematic contact candidates—making the pipeline applicable across simulation, real robot, and our <strong>796-hour humanoid pretraining corpus</strong>.</p>
-                <p style="margin-top:10px">At runtime, the Coding Expert reads projected world features, fills all 60 slots in parallel, and re-encodes the completed code to condition the Action Expert through Cross-Expert Attention.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Tab 3: Training-Only Supervision -> 8.8 Hz RGB-Only Deployment -->
-          <div class="method-tab-panel" data-method-panel="infer" hidden>
-            <div class="two-col-cards">
-              <div class="info-box">
-                <h4>Batch-Level Stacking &amp; Dual Training Passes</h4>
-                <p>RGB, ego skeletal, and back skeletal streams are stacked along the batch dimension rather than tiled into one image (which degrades SIMPLE performance by <strong>−20.1 pp</strong>). Learned AdaLN view embeddings distinguish streams while joint cross-view attention runs every 3rd block.</p>
-                <ul>
-                  <li><strong>Pass 1 (World supervision):</strong> jointly denoises RGB + ego/back skeletal maps via flow matching.</li>
-                  <li><strong>Pass 2 (Control conditioning):</strong> RGB-only forward pass extracts detached layer-wise features for the Coding and Action experts.</li>
-                </ul>
-              </div>
-              <div class="info-box">
-                <h4>Real-Time Deployment (113.7 ms · 8.8 Hz)</h4>
-                <p>Because skeletal maps act purely as training-time supervision, inference runs strictly on onboard RGB without rendering or denoising skeletal maps—avoiding a 2.1× slowdown (237.9 ms) and even improving accuracy by <strong>+3.0 pp</strong>.</p>
-                <div class="mini-bars" style="margin-top:12px">
-                  <div class="mini-bar-row" style="grid-template-columns:145px 1fr 68px"><span>Natural language</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:#d97706"></div></div><span style="font-family:var(--mono)">1,750 ms</span></div>
-                  <div class="mini-bar-row" style="grid-template-columns:145px 1fr 68px"><span>Eager SomaWAM</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:48%"></div></div><span style="font-family:var(--mono)">286.2 ms</span></div>
-                  <div class="mini-bar-row" style="grid-template-columns:145px 1fr 68px"><span>+ Skeletal at infer</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:40%"></div></div><span style="font-family:var(--mono)">237.9 ms</span></div>
-                  <div class="mini-bar-row is-ours" style="grid-template-columns:145px 1fr 68px"><span>SomaWAM (deployed)</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:19%"></div></div><span style="font-family:var(--mono)">113.7 ms</span></div>
-                </div>
-              </div>
-            </div>
+            <h2 class="ed-sec-title" id="eval-title">Evaluation Setup &amp; Simulation</h2>
+            <p class="ed-sec-sub">Standardized evaluation across six physical Unitree G1 household tasks, three zero-shot generalization shifts, and six randomized SIMPLE simulation benchmarks.</p>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- 05 · SIMULATION: SIMPLE BENCHMARK -->
-    <section class="sec" id="simulation" aria-labelledby="sim-title">
-      <div class="container">
-        <div class="sec-head">
+        <!-- Real-World Setup Figure Card -->
+        <article class="ed-card">
+          <p class="ed-kicker">Real-World Benchmark</p>
+          <h3>Six Physical Unitree G1 Tasks &amp; Zero-Shot Shifts</h3>
+          <p class="ed-prose">
+            We evaluate on a physical <strong>Unitree G1</strong> humanoid equipped with <strong>Dex3-1</strong> dexterous hands and the <strong>SONIC v1.1</strong> whole-body RL tracker over <strong>3 runs × 20 trials</strong> per task. Each task is scored across 5 atomic subtasks (20% each), testing bimanual lifting, 180° turning, kneeling, sustained cart pushing, multi-stroke wiping, and deformable cloth handling, plus zero-shot transfer to an unseen living-room background, unseen blue box, and deformable plush doll.
+          </p>
+          <div class="two-col-grid" style="margin-top:16px">
+            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_rollouts.jpg" data-caption="Filmstrip rollouts of SomaWAM across all six physical Unitree G1 household tasks.">
+              <img src="assets/figures/real_rollouts.jpg" alt="Six real-world Unitree G1 task filmstrips" loading="lazy">
+              <span class="ed-fig-cap"><span>Six real-world household task rollouts</span><b>Expand ↗</b></span>
+            </button>
+            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_generalization.jpg" data-caption="Zero-shot generalization rollouts on Carry Box across unseen background, unseen blue box, and soft plush doll.">
+              <img src="assets/figures/real_generalization.jpg" alt="Zero-shot generalization on Carry Box" loading="lazy">
+              <span class="ed-fig-cap"><span>Zero-shot generalization (Background, Color, Shape)</span><b>Expand ↗</b></span>
+            </button>
+          </div>
+        </article>
+
+        <!-- SIMPLE Simulation Rollouts Card -->
+        <article class="ed-card" id="simulation">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
+            <div>
+              <p class="ed-kicker">Simulation Benchmark · SIMPLE</p>
+              <h3>96.7% Closed-Loop Success Across L0 / L1 / L2 Randomization</h3>
+            </div>
+            <button type="button" class="pill-btn" id="sim-play-all">▶ Play all 6 rollouts</button>
+          </div>
+          <p class="ed-prose">
+            Click any card below to inspect closed-loop execution paired with the robot’s synchronized onboard <strong>Head RGB</strong> inset across distractor clutter (L0), lighting and material shifts (L1), and randomized initial poses (L2).
+          </p>
+          <div class="sim-grid" id="sim-grid"></div>
+        </article>
+      </section>
+
+      <!-- ========================================================= ACT 6 · EXPERIMENTS -->
+      <section class="ed-sec" id="experiments" aria-labelledby="exp-title">
+        <div class="ed-sec-head">
           <div>
-            <p class="sec-kicker"><b>05</b>SIMPLE Benchmark · Closed-Loop Rollouts</p>
-            <h2 id="sim-title">96.7% across six tasks &amp; three randomization levels</h2>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:540px">
-            <p class="sec-deck">Camera-stabilized closed-loop execution paired with the robot’s synchronized onboard head RGB inset across L0 (distractors), L1 (materials &amp; lighting), and L2 (initial poses).</p>
-            <button type="button" class="btn" id="sim-play-all">▶ Play all 6 rollouts</button>
+            <h2 class="ed-sec-title" id="exp-title">Experiments</h2>
+            <p class="ed-sec-sub">Complete quantitative comparisons against imitation learning, VLA, WAM, and code-as-policy baselines, followed by targeted architectural ablations (Tables 1–3).</p>
           </div>
         </div>
-        <div class="sim-grid" id="sim-grid"></div>
-      </div>
-    </section>
 
-    <!-- 06 · QUANTITATIVE RESULTS & ABLATIONS -->
-    <section class="sec" id="results" aria-labelledby="results-title">
-      <div class="container">
-        <div class="sec-head">
-          <div>
-            <p class="sec-kicker"><b>06</b>Quantitative Benchmarks &amp; Ablations</p>
-            <h2 id="results-title">Consistent +21 pp gains across sim and real</h2>
+        <!-- Exp Card 1: Real-World & Generalization (Table 2) -->
+        <article class="ed-card">
+          <p class="ed-kicker">Real-World Benchmark · Table 2</p>
+          <h3>Real-World Loco-Manipulation &amp; Zero-Shot Generalization</h3>
+          <p class="ed-prose">
+            SomaWAM outperforms every baseline across all six physical tasks—averaging <strong>76.3 ± 2.9%</strong> progress (+21.3 pp over Fast-WAM and +22.8 pp over GR00T N1.7)—and maintains <strong>77.1 ± 1.8%</strong> (+20.4 pp) under zero-shot scene, color, and shape shifts without further fine-tuning.
+          </p>
+          <div class="chart-bars" id="real-summary-bars"></div>
+          <div class="table-scroll">
+            <table class="paper-table">
+              <thead>
+                <tr><th>Task / Variation</th><th>Fast-WAM</th><th>π₀.₅</th><th>GR00T N1.7</th><th>Ψ₀</th><th>SomaWAM (ours)</th></tr>
+              </thead>
+              <tbody id="table-real-body"></tbody>
+            </table>
           </div>
-          <p class="sec-deck">Complete experimental tables matching Tables 1–3 of the paper, comparing against imitation learning, VLA, WAM, and code-as-policy baselines.</p>
+          <p class="table-note">Progress scores (%) averaged over 3 runs × 20 trials per task on Unitree G1 + Dex3-1 with SONIC v1.1.</p>
+        </article>
+
+        <!-- Exp Card 2: SIMPLE Benchmark (Table 1) -->
+        <article class="ed-card">
+          <p class="ed-kicker">Simulation Benchmark · Table 1</p>
+          <h3>Comparisons on SIMPLE Across L0 / L1 / L2 Randomization</h3>
+          <p class="ed-prose">
+            Across 1,800 evaluation episodes (6 tasks × 3 randomization levels × 100 trials), SomaWAM achieves <strong>96.7 ± 0.3%</strong> overall success—exceeding the strongest learned policy Ψ₀ by <strong>+21.5 pp</strong> and GPT-6 Astra in-context learning by <strong>+12.1 pp</strong>, with particularly strong robustness on long-horizon Mobile P&amp;P and L2 pose randomization (93.8%).
+          </p>
+          <div class="chart-bars" id="simple-bars"></div>
+          <div class="table-scroll">
+            <table class="paper-table">
+              <thead>
+                <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
+              </thead>
+              <tbody id="table-simple-body"></tbody>
+            </table>
+          </div>
+          <p class="table-note">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std across five 20-trial groups.</p>
+        </article>
+
+        <!-- Exp Card 3: Ablation Studies (Table 3 + Real Carry Box) -->
+        <article class="ed-card">
+          <p class="ed-kicker">Ablation Studies · Table 3</p>
+          <h3>Dissecting Skeletal Maps, Relation Code, and Deployment Design</h3>
+          <p class="ed-prose">
+            Each component contributes measurably to both simulation and physical execution. Removing world modeling, skeletal maps, or relation code degrades real-world <em>Carry Box</em> performance by <strong>−30.0 pp</strong>, <strong>−13.4 pp</strong>, and <strong>−14.0 pp</strong> respectively.
+          </p>
+          <div class="ablation-stack" id="ablation-tables-wrap"></div>
+          <div class="ablation-item" style="margin-top:18px">
+            <h4>Real-World Component Ablations (Carry Box, 3 runs × 20 trials)</h4>
+            <p>On the physical Unitree G1, both torque-colored skeletal maps and structured relation code are indispensable for reliable lifting, turning, and kneeling placement.</p>
+            <div class="mini-bars-inline" id="real-ablation-bars" style="margin-top:12px"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ========================================================= ACT 7 · CITE -->
+      <section class="ed-sec" id="cite" aria-labelledby="cite-title">
+        <div class="cite-head">
+          <h2 class="ed-sec-title" id="cite-title">Cite</h2>
+          <button type="button" class="pill-btn" id="copy-citation" style="height:34px;font-size:13px">Copy BibTeX</button>
         </div>
-
-        <div class="results-shell">
-          <div class="results-tabs" role="tablist" aria-label="Benchmark tables">
-            <button type="button" role="tab" data-res-tab="simple" aria-selected="true">SIMPLE Benchmark (Table 1)</button>
-            <button type="button" role="tab" data-res-tab="real" aria-selected="false">Real-World &amp; Generalization (Table 2)</button>
-            <button type="button" role="tab" data-res-tab="ablation" aria-selected="false">Ablation Studies (Table 3)</button>
-          </div>
-
-          <div class="results-panel" data-res-panel="simple">
-            <div class="chart-bars" id="simple-bars"></div>
-            <div class="table-scroll">
-              <table class="paper-table">
-                <thead>
-                  <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
-                </thead>
-                <tbody id="table-simple-body"></tbody>
-              </table>
-            </div>
-            <p style="margin-top:10px;font-size:12.5px;color:var(--muted)">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std over five 20-trial groups.</p>
-          </div>
-
-          <div class="results-panel" data-res-panel="real" hidden>
-            <div class="chart-bars" id="real-summary-bars"></div>
-            <div class="table-scroll">
-              <table class="paper-table">
-                <thead>
-                  <tr><th>Task / Variation</th><th>Fast-WAM</th><th>π₀.₅</th><th>GR00T N1.7</th><th>Ψ₀</th><th>SomaWAM (ours)</th></tr>
-                </thead>
-                <tbody id="table-real-body"></tbody>
-              </table>
-            </div>
-            <p style="margin-top:10px;font-size:12.5px;color:var(--muted)">Progress scores (%) averaged over 3 runs × 20 trials per task on a physical Unitree G1 + Dex3-1 with SONIC v1.1.</p>
-          </div>
-
-          <div class="results-panel" data-res-panel="ablation" hidden>
-            <div class="ablation-stack" id="ablation-tables-wrap"></div>
-            <div class="info-box" style="margin-top:20px">
-              <h4>Real-World Component Ablations (Carry Box, 3 runs × 20 trials)</h4>
-              <div class="mini-bars" id="real-ablation-bars"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- BIBTEX -->
-    <section class="citation" id="citation" aria-labelledby="citation-title">
-      <div class="container-narrow">
-        <div class="sec-head" style="margin-bottom:18px;padding-bottom:12px">
-          <div>
-            <p class="sec-kicker">Cite</p>
-            <h2 id="citation-title" style="font-size:28px">BibTeX</h2>
-          </div>
-        </div>
-        <div class="citation-box">
-          <div class="citation-bar">
-            <span>BIBTEX</span>
-            <button type="button" id="copy-citation">Copy citation</button>
-          </div>
+        <div class="ed-card cite-box" style="padding:18px 20px">
           <pre id="citation-text">@misc{wang2026somawam,
   title  = {SomaWAM: Learning How the Body Meets the World},
   author = {Wang, Yinxi and Zhang, Yiming and Liu, Jiaming and
@@ -557,15 +594,15 @@
   url    = {https://wang-yinxi.github.io/SomaWAM/}
 }</pre>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <footer class="site-footer">
-    <a class="wordmark" href="#top"><span class="torque-pill-mark" aria-hidden="true"></span><span>Soma<b>WAM</b></span></a>
-    <p>SomaWAM: Learning How the Body Meets the World · Peking University</p>
-    <a href="#top">Back to top ↑</a>
-  </footer>
+      <footer class="site-footer">
+        <a class="wordmark" href="#overview"><span class="torque-pill-mark" aria-hidden="true"></span><span>Soma<b>WAM</b></span></a>
+        <span>SomaWAM: Learning How the Body Meets the World · Peking University</span>
+        <a href="#overview">Back to top ↑</a>
+      </footer>
+    </main>
+  </div>
 
   <dialog id="figure-dialog" aria-label="Expanded figure">
     <div class="dialog-toolbar">
