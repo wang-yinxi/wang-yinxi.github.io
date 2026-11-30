@@ -42,8 +42,8 @@
         <a href="#overview" class="is-active">Overview</a>
         <a href="#abstract">Abstract</a>
         <a href="#demos">Demos</a>
+        <a href="#simple-results">SIMPLE · 96.7%</a>
         <a href="#method">Method</a>
-        <a href="#evaluation">Evaluation</a>
         <a href="#experiments">Experiments</a>
         <a href="#cite">Cite</a>
       </nav>
@@ -236,7 +236,57 @@
         </div>
       </section>
 
-      <!-- ========================================================= ACT 4 · METHOD -->
+      <!-- ========================================================= ACT 4 · SIMPLE BENCHMARK (96.7% HIGHLIGHT) -->
+      <section class="ed-sec" id="simple-results" aria-labelledby="simple-sec-title">
+        <div class="ed-sec-head">
+          <div>
+            <h2 class="ed-sec-title" id="simple-sec-title">SIMPLE Benchmark · 96.7%</h2>
+            <p class="ed-sec-sub">State-of-the-art closed-loop humanoid loco-manipulation across 1,800 evaluation episodes (6 tasks × L0/L1/L2 randomization), surpassing Ψ₀ by +21.5 pp and GPT-6 Astra ICL by +12.1 pp.</p>
+          </div>
+        </div>
+
+        <!-- Highlighted Table 1 Card (Promoted Near the Front!) -->
+        <article class="ed-card">
+          <p class="ed-kicker">Table 1 · Highlighted Result</p>
+          <h3>96.7 ± 0.3% Overall Success Across L0 / L1 / L2 Randomization</h3>
+          <p class="ed-prose">
+            Across distractor clutter (<strong>L0: 98.7%</strong>), lighting and material shifts (<strong>L1: 97.7%</strong>), and randomized initial poses (<strong>L2: 93.8%</strong>), SomaWAM achieves the highest success rate on every task—including long-horizon <em>Mobile P&amp;P</em> (+44.3 pp over Ψ₀).
+          </p>
+          <div class="simple-callout-bar" aria-label="SIMPLE benchmark breakdown">
+            <div class="simple-callout-cell"><strong>96.7%</strong><span>Overall (± 0.3%)</span></div>
+            <div class="simple-callout-cell"><strong>98.7%</strong><span>L0 · Distractors</span></div>
+            <div class="simple-callout-cell"><strong>97.7%</strong><span>L1 · Lighting &amp; Mat.</span></div>
+            <div class="simple-callout-cell"><strong>93.8%</strong><span>L2 · Init. Poses</span></div>
+          </div>
+          <div class="chart-bars" id="simple-bars"></div>
+          <div class="table-scroll">
+            <table class="paper-table">
+              <thead>
+                <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
+              </thead>
+              <tbody id="table-simple-body"></tbody>
+            </table>
+          </div>
+          <p class="table-note">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std across five 20-trial groups.</p>
+        </article>
+
+        <!-- Closed-Loop SIMPLE Simulation Rollouts Card -->
+        <article class="ed-card" id="simulation">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
+            <div>
+              <p class="ed-kicker">Closed-Loop Rollouts</p>
+              <h3>All Six SIMPLE Tasks with Synchronized Onboard Head RGB</h3>
+            </div>
+            <button type="button" class="pill-btn" id="sim-play-all">▶ Play all 6 rollouts</button>
+          </div>
+          <p class="ed-prose">
+            Click any card below to inspect closed-loop execution paired with the robot’s synchronized onboard <strong>Head RGB</strong> inset across L0, L1, and L2 randomization.
+          </p>
+          <div class="sim-grid" id="sim-grid"></div>
+        </article>
+      </section>
+
+      <!-- ========================================================= ACT 5 · METHOD -->
       <section class="ed-sec" id="method" aria-labelledby="method-title">
         <div class="ed-sec-head">
           <div>
@@ -484,85 +534,16 @@
         </article>
       </section>
 
-      <!-- ========================================================= ACT 5 · EVALUATION SETUP & SIMULATION -->
-      <section class="ed-sec" id="evaluation" aria-labelledby="eval-title">
-        <div class="ed-sec-head">
-          <div>
-            <h2 class="ed-sec-title" id="eval-title">Evaluation Setup &amp; Simulation</h2>
-            <p class="ed-sec-sub">Standardized evaluation across six randomized SIMPLE simulation benchmarks (96.7% overall) and six physical Unitree G1 household tasks with three zero-shot shifts.</p>
-          </div>
-        </div>
-
-        <!-- SIMPLE Simulation Rollouts Card (Featured First!) -->
-        <article class="ed-card" id="simulation">
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
-            <div>
-              <p class="ed-kicker">Simulation Benchmark · SIMPLE · 96.7% SOTA</p>
-              <h3>96.7% Closed-Loop Success Across L0 / L1 / L2 Randomization</h3>
-            </div>
-            <button type="button" class="pill-btn" id="sim-play-all">▶ Play all 6 rollouts</button>
-          </div>
-          <p class="ed-prose">
-            Click any card below to inspect closed-loop execution paired with the robot’s synchronized onboard <strong>Head RGB</strong> inset across distractor clutter (L0: <strong>98.7%</strong>), lighting and material shifts (L1: <strong>97.7%</strong>), and randomized initial poses (L2: <strong>93.8%</strong>).
-          </p>
-          <div class="sim-grid" id="sim-grid"></div>
-        </article>
-
-        <!-- Real-World Setup Figure Card -->
-        <article class="ed-card">
-          <p class="ed-kicker">Real-World Benchmark</p>
-          <h3>Six Physical Unitree G1 Tasks &amp; Zero-Shot Shifts</h3>
-          <p class="ed-prose">
-            We evaluate on a physical <strong>Unitree G1</strong> humanoid equipped with <strong>Dex3-1</strong> dexterous hands and the <strong>SONIC v1.1</strong> whole-body RL tracker over <strong>3 runs × 20 trials</strong> per task. Each task is scored across 5 atomic subtasks (20% each), testing bimanual lifting, 180° turning, kneeling, sustained cart pushing, multi-stroke wiping, and deformable cloth handling, plus zero-shot transfer to an unseen living-room background, unseen blue box, and deformable plush doll.
-          </p>
-          <div class="two-col-grid" style="margin-top:16px">
-            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_rollouts.jpg" data-caption="Filmstrip rollouts of SomaWAM across all six physical Unitree G1 household tasks.">
-              <img src="assets/figures/real_rollouts.jpg" alt="Six real-world Unitree G1 task filmstrips" loading="lazy">
-              <span class="ed-fig-cap"><span>Six real-world household task rollouts</span><b>Expand ↗</b></span>
-            </button>
-            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_generalization.jpg" data-caption="Zero-shot generalization rollouts on Carry Box across unseen background, unseen blue box, and soft plush doll.">
-              <img src="assets/figures/real_generalization.jpg" alt="Zero-shot generalization on Carry Box" loading="lazy">
-              <span class="ed-fig-cap"><span>Zero-shot generalization (Background, Color, Shape)</span><b>Expand ↗</b></span>
-            </button>
-          </div>
-        </article>
-      </section>
-
-      <!-- ========================================================= ACT 6 · EXPERIMENTS -->
+      <!-- ========================================================= ACT 6 · REAL-WORLD EXPERIMENTS & ABLATIONS -->
       <section class="ed-sec" id="experiments" aria-labelledby="exp-title">
         <div class="ed-sec-head">
           <div>
-            <h2 class="ed-sec-title" id="exp-title">Experiments</h2>
-            <p class="ed-sec-sub">Complete quantitative comparisons against imitation learning, VLA, WAM, and code-as-policy baselines, followed by targeted architectural ablations (Tables 1–3).</p>
+            <h2 class="ed-sec-title" id="exp-title">Real-World Experiments &amp; Ablations</h2>
+            <p class="ed-sec-sub">Physical Unitree G1 + Dex3-1 benchmark comparisons (Table 2), qualitative task filmstrips, and architectural ablations (Table 3).</p>
           </div>
         </div>
 
-        <!-- Exp Card 1: SIMPLE Benchmark (Table 1 — Highlighted 96.7% SOTA!) -->
-        <article class="ed-card" id="simple-results">
-          <p class="ed-kicker">Simulation Benchmark · Table 1 · Highlighted Result</p>
-          <h3>96.7% on SIMPLE Across L0 / L1 / L2 Randomization</h3>
-          <p class="ed-prose">
-            Across 1,800 evaluation episodes (6 tasks × 3 randomization levels × 100 trials), SomaWAM achieves <strong>96.7 ± 0.3%</strong> overall success—exceeding the strongest learned policy Ψ₀ by <strong>+21.5 pp</strong> and GPT-6 Astra in-context learning by <strong>+12.1 pp</strong>, with particularly strong robustness on long-horizon Mobile P&amp;P and L2 pose randomization (<strong>93.8%</strong>).
-          </p>
-          <div class="simple-callout-bar" aria-label="SIMPLE benchmark breakdown">
-            <div class="simple-callout-cell"><strong>96.7%</strong><span>Overall (± 0.3%)</span></div>
-            <div class="simple-callout-cell"><strong>98.7%</strong><span>L0 · Distractors</span></div>
-            <div class="simple-callout-cell"><strong>97.7%</strong><span>L1 · Lighting &amp; Mat.</span></div>
-            <div class="simple-callout-cell"><strong>93.8%</strong><span>L2 · Init. Poses</span></div>
-          </div>
-          <div class="chart-bars" id="simple-bars"></div>
-          <div class="table-scroll">
-            <table class="paper-table">
-              <thead>
-                <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
-              </thead>
-              <tbody id="table-simple-body"></tbody>
-            </table>
-          </div>
-          <p class="table-note">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std across five 20-trial groups.</p>
-        </article>
-
-        <!-- Exp Card 2: Real-World & Generalization (Table 2) -->
+        <!-- Exp Card 1: Real-World & Generalization (Table 2) -->
         <article class="ed-card">
           <p class="ed-kicker">Real-World Benchmark · Table 2</p>
           <h3>Real-World Loco-Manipulation &amp; Zero-Shot Generalization</h3>
@@ -579,6 +560,25 @@
             </table>
           </div>
           <p class="table-note">Progress scores (%) averaged over 3 runs × 20 trials per task on Unitree G1 + Dex3-1 with SONIC v1.1.</p>
+        </article>
+
+        <!-- Exp Card 2: Real-World Setup & Filmstrips -->
+        <article class="ed-card">
+          <p class="ed-kicker">Real-World Evaluation Setup</p>
+          <h3>Six Physical Unitree G1 Tasks &amp; Zero-Shot Shifts</h3>
+          <p class="ed-prose">
+            Evaluated on a physical <strong>Unitree G1</strong> humanoid with <strong>Dex3-1</strong> hands and the <strong>SONIC v1.1</strong> whole-body RL tracker over <strong>3 runs × 20 trials</strong> per task, scored across 5 atomic subtasks (20% each), plus zero-shot transfer to an unseen living-room backdrop, unseen blue box, and soft plush doll.
+          </p>
+          <div class="two-col-grid" style="margin-top:16px">
+            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_rollouts.jpg" data-caption="Filmstrip rollouts of SomaWAM across all six physical Unitree G1 household tasks.">
+              <img src="assets/figures/real_rollouts.jpg" alt="Six real-world Unitree G1 task filmstrips" loading="lazy">
+              <span class="ed-fig-cap"><span>Six real-world household task rollouts</span><b>Expand ↗</b></span>
+            </button>
+            <button class="ed-figure-btn" style="margin-top:0" type="button" data-figure="assets/figures/real_generalization.jpg" data-caption="Zero-shot generalization rollouts on Carry Box across unseen background, unseen blue box, and soft plush doll.">
+              <img src="assets/figures/real_generalization.jpg" alt="Zero-shot generalization on Carry Box" loading="lazy">
+              <span class="ed-fig-cap"><span>Zero-shot generalization (Background, Color, Shape)</span><b>Expand ↗</b></span>
+            </button>
+          </div>
         </article>
 
         <!-- Exp Card 3: Ablation Studies (Table 3 + Real Carry Box) -->
