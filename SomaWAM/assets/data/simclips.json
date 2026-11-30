@@ -1,0 +1,78 @@
+{
+ "XMovePick": {
+  "levels": [
+   "L0",
+   "L1",
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   3.88,
+   7.88,
+   11.8
+  ],
+  "speed": 1.6
+ },
+ "BendPick": {
+  "levels": [
+   "L0",
+   "L1",
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   3.24,
+   6.04,
+   8.88
+  ],
+  "speed": 1.2
+ },
+ "Handover": {
+  "levels": [
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   8.8
+  ],
+  "speed": 1.2
+ },
+ "Mobile_Pick_Place": {
+  "levels": [
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   13.6
+  ],
+  "speed": 1.85
+ },
+ "Grasp": {
+  "levels": [
+   "L0",
+   "L1",
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   2.44,
+   4.96,
+   7.48
+  ],
+  "speed": 1.0
+ },
+ "XMoveBendPick": {
+  "levels": [
+   "L0",
+   "L1",
+   "L2"
+  ],
+  "bounds": [
+   0.0,
+   4.72,
+   9.36,
+   14.48
+  ],
+  "speed": 1.95
+ }
+}
