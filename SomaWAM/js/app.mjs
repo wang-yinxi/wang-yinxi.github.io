@@ -90,11 +90,85 @@ function drawSkeletalSVG(svgEl, pts, bones, load, showTorque) {
   svgEl.innerHTML = out.join('');
 }
 
+// ------------------------------------------------------------------ On-Demand Video Hydration Helpers
+// Keeps initial load & scroll at 0 video bytes until the user explicitly presses Play.
+let activeGalleryVideo = null;
+
+function hydrateVideo(v) {
+  if (!v) return;
+  const s = $('source', v);
+  if (s?.dataset.src) {
+    s.src = s.dataset.src;
+    delete s.dataset.src;
+    v.preload = 'auto';
+    v.load();
+  }
+}
+
+function mountCardVideo(mediaBox, { src, poster, speed, landscape, exclusive = true }) {
+  if (!mediaBox || $('video', mediaBox)) return $('video', mediaBox);
+  if (exclusive && activeGalleryVideo && !activeGalleryVideo.paused) {
+    activeGalleryVideo.pause();
+  }
+  const posterImg = $('.vid-facade-poster', mediaBox);
+  const overlayBtn = $('.vid-play-overlay', mediaBox);
+  posterImg?.remove();
+  overlayBtn?.remove();
+
+  const v = document.createElement('video');
+  v.controls = true;
+  v.playsInline = true;
+  v.muted = true;
+  v.loop = true;
+  v.preload = 'auto';
+  v.poster = poster;
+  if (landscape) v.style.objectFit = 'contain';
+  const s = document.createElement('source');
+  s.src = src;
+  s.type = 'video/mp4';
+  v.append(s);
+  mediaBox.append(v);
+
+  const card = mediaBox.closest('.video-card, .gen-card');
+  const sel = card ? $('[data-card-speed]', card) : null;
+  const rate = Number(sel?.value) || speed || 2;
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; });
+  v.playbackRate = rate;
+  v.play().catch(() => {});
+  if (exclusive) activeGalleryVideo = v;
+  return v;
+}
+
 // ------------------------------------------------------------------ Hero Video Centerpiece
 function setupHeroStage() {
-  // Overview video chapters right under the player
+  // Overview video chapters right under the player + zero-byte click-to-play cover
   const chapWrap = $('#overview-chapters');
   const ovVid = $('#hero-overview-video');
+  const ovCover = $('#overview-play-cover');
+
+  const startOverview = (seekSec = null) => {
+    if (!ovVid) return;
+    const needsLoad = !!$('source[data-src]', ovVid);
+    hydrateVideo(ovVid);
+    ovCover?.setAttribute('hidden', '');
+    if (seekSec !== null) {
+      if (needsLoad || ovVid.readyState < 1) {
+        ovVid.addEventListener('loadedmetadata', () => {
+          ovVid.currentTime = seekSec;
+          ovVid.play().catch(() => {});
+        }, { once: true });
+      } else {
+        ovVid.currentTime = seekSec;
+        ovVid.play().catch(() => {});
+      }
+    } else {
+      ovVid.play().catch(() => {});
+    }
+  };
+
+  ovCover?.addEventListener('click', () => startOverview(null));
+  ovVid?.addEventListener('play', () => ovCover?.setAttribute('hidden', ''));
+
   if (chapWrap && ovVid) {
     chapWrap.innerHTML = OVERVIEW_CHAPTERS.map(c =>
       `<button type="button" data-seek="${c.t}">${c.label}</button>`
@@ -102,8 +176,7 @@ function setupHeroStage() {
     chapWrap.addEventListener('click', e => {
       const btn = e.target.closest('[data-seek]');
       if (!btn) return;
-      ovVid.currentTime = Number(btn.dataset.seek);
-      ovVid.play().catch(() => {});
+      startOverview(Number(btn.dataset.seek));
     });
   }
 
@@ -141,8 +214,7 @@ function setupHeroStage() {
     if (id !== 'overview') ovVid?.pause();
     if (id === 'reel') {
       $$('#hero-reel-strip video').forEach(v => {
-        const s = $('source', v);
-        if (s?.dataset.src) { s.src = s.dataset.src; delete s.dataset.src; v.load(); }
+        hydrateVideo(v);
         v.playbackRate = Number(v.dataset.reelSpeed) || 2;
         if (!reducedMotion.matches) v.play().catch(() => {});
       });
@@ -213,6 +285,61 @@ function updateTheaterStage(task, stageIdx) {
   }
 }
 
+function activateTheaterView(cardEl, task, seekSec = null) {
+  if (!cardEl) return null;
+  let v = $('video', cardEl);
+  const speed = Number($('#theater-speed').value) || 2;
+  if (!v) {
+    const src = cardEl.dataset.src;
+    const poster = cardEl.dataset.poster;
+    const isPrimary = cardEl.dataset.idx === '0';
+    $('.vid-facade-poster', cardEl)?.remove();
+    $('.vid-play-overlay', cardEl)?.remove();
+
+    v = document.createElement('video');
+    v.controls = true;
+    v.playsInline = true;
+    v.muted = true;
+    v.loop = true;
+    v.preload = 'auto';
+    v.poster = poster;
+    v.dataset.theaterVid = cardEl.dataset.idx;
+    const s = document.createElement('source');
+    s.src = src;
+    s.type = 'video/mp4';
+    v.append(s);
+    cardEl.append(v);
+
+    v.addEventListener('loadedmetadata', () => { v.playbackRate = speed; });
+    v.playbackRate = speed;
+
+    if (isPrimary) {
+      let lastStage = 0;
+      v.addEventListener('timeupdate', () => {
+        const k = Math.min(4, task.ticks.filter(t => t < v.currentTime).length);
+        if (k !== lastStage) { lastStage = k; updateTheaterStage(task, k); }
+      });
+    }
+  }
+  if (seekSec !== null) {
+    if (v.readyState < 1) {
+      v.addEventListener('loadedmetadata', () => {
+        v.currentTime = seekSec;
+        v.playbackRate = speed;
+        v.play().catch(() => {});
+      }, { once: true });
+    } else {
+      v.currentTime = seekSec;
+      v.playbackRate = speed;
+      v.play().catch(() => {});
+    }
+  } else {
+    v.playbackRate = speed;
+    v.play().catch(() => {});
+  }
+  return v;
+}
+
 function renderTheaterVideos(task) {
   const wrap = $('#theater-dual');
   const speed = Number($('#theater-speed').value) || 2;
@@ -220,32 +347,30 @@ function renderTheaterVideos(task) {
     ? task.views.slice(0, 2)
     : [task.views.find(v => v.id === activeExtraMode) || task.views[0]];
 
+  // Tear down previous videos cleanly so switching tasks never stalls bandwidth
+  $$('video', wrap).forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); });
+  $('#theater-sync-play').textContent = '▶ Play views together';
+
   wrap.innerHTML = viewsToShow.map((v, i) => `
-    <div class="theater-view-card ${v.landscape ? 'is-landscape' : ''}">
+    <div class="theater-view-card ${v.landscape ? 'is-landscape' : ''}" data-idx="${i}" data-src="${v.src}" data-poster="${v.poster}">
       <div class="vid-overlay-top">
         <span class="vid-badge-view">${v.label}</span>
         <span class="vid-badge-auto">Autonomous · <span class="spd-lbl">${speed}×</span></span>
       </div>
-      <video controls playsinline muted loop preload="metadata" poster="${v.poster}" data-theater-vid="${i}">
-        <source src="${v.src}" type="video/mp4">
-      </video>
+      <img class="vid-facade-poster" src="${v.poster}" alt="${task.name} — ${v.label}" loading="eager">
+      <button type="button" class="vid-play-overlay" data-play-theater aria-label="Play ${task.name} ${v.label}">
+        <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+      </button>
     </div>
   `).join('');
 
-  const vids = $$('video', wrap);
-  vids.forEach(v => {
-    v.addEventListener('loadedmetadata', () => { v.playbackRate = speed; });
-    v.playbackRate = speed;
-  });
-
-  const primary = vids[0];
-  if (primary) {
-    let lastStage = 0;
-    primary.addEventListener('timeupdate', () => {
-      const k = Math.min(4, task.ticks.filter(t => t < primary.currentTime).length);
-      if (k !== lastStage) { lastStage = k; updateTheaterStage(task, k); }
+  $$('[data-play-theater]', wrap).forEach(btn => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.theater-view-card');
+      activateTheaterView(card, task, null);
+      $('#theater-sync-play').textContent = 'Ⅱ Pause views';
     });
-  }
+  });
 }
 
 function setupRealWorldSection() {
@@ -282,18 +407,26 @@ function setupRealWorldSection() {
     const task = REAL_TASKS.find(t => t.key === activeTaskKey);
     if (!task) return;
     updateTheaterStage(task, k);
-    const v0 = $('[data-theater-vid="0"]');
-    if (v0) {
-      v0.currentTime = k === 0 ? 0.5 : Math.max(0, task.ticks[k - 1] + 0.2);
-      v0.play().catch(() => {});
+    const seekSec = k === 0 ? 0.5 : Math.max(0, task.ticks[k - 1] + 0.2);
+    const card0 = $('#theater-dual .theater-view-card[data-idx="0"]');
+    if (card0) {
+      activateTheaterView(card0, task, seekSec);
+      $('#theater-sync-play').textContent = 'Ⅱ Pause views';
     }
   });
 
   $('#theater-sync-play').addEventListener('click', () => {
-    const vids = $$('#theater-dual video');
-    const anyPaused = vids.some(v => v.paused);
-    vids.forEach(v => { if (anyPaused) v.play().catch(() => {}); else v.pause(); });
-    $('#theater-sync-play').textContent = anyPaused ? 'Ⅱ Pause views' : '▶ Play views together';
+    const task = REAL_TASKS.find(t => t.key === activeTaskKey);
+    const cards = $$('#theater-dual .theater-view-card');
+    const existing = $$('#theater-dual video');
+    const allPlaying = existing.length === cards.length && existing.every(v => !v.paused);
+    if (allPlaying) {
+      existing.forEach(v => v.pause());
+      $('#theater-sync-play').textContent = '▶ Play views together';
+    } else {
+      cards.forEach(c => activateTheaterView(c, task, null));
+      $('#theater-sync-play').textContent = 'Ⅱ Pause views';
+    }
   });
 
   $('#theater-speed').addEventListener('change', e => {
@@ -302,17 +435,18 @@ function setupRealWorldSection() {
     $$('#theater-dual .spd-lbl').forEach(el => { el.textContent = `${sp}×`; });
   });
 
-  // Zero-Shot Generalization Cards
+  // Zero-Shot Generalization Cards (click-to-play poster facade — 0 video bytes until clicked)
   $('#gen-grid').innerHTML = GENERALIZATION_CASES.map(g => `
     <article class="gen-card">
-      <div class="video-media">
+      <div class="video-media" data-facade-src="${g.src}" data-facade-poster="${g.poster}" data-facade-speed="${g.defaultSpeed}">
         <div class="vid-overlay-top">
           <span class="vid-badge-view">${g.tag}</span>
           <span class="vid-badge-auto">Zero-Shot · ${g.defaultSpeed}×</span>
         </div>
-        <video controls playsinline muted loop preload="none" poster="${g.poster}" data-lazy-video data-default-speed="${g.defaultSpeed}">
-          <source data-src="${g.src}" type="video/mp4">
-        </video>
+        <img class="vid-facade-poster" src="${g.poster}" alt="${g.title}" loading="lazy">
+        <button type="button" class="vid-play-overlay" data-play-facade aria-label="Play ${g.title}">
+          <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+        </button>
       </div>
       <div class="gen-body">
         <div class="gen-meta-top">
@@ -341,7 +475,7 @@ function setupRealWorldSection() {
     </article>
   `).join('');
 
-  // Complete 17-clip library wall
+  // Complete 17-clip library wall (click-to-play poster facade — 0 video bytes until clicked)
   const items = [];
   for (const t of REAL_TASKS) {
     const cat = ['carry_box', 'throw_trash', 'tidy_clothes', 'cabinet_to_table'].includes(t.key) ? 'loco' : 'manip';
@@ -358,11 +492,12 @@ function setupRealWorldSection() {
   const grid = $('#real-gallery-grid');
   grid.innerHTML = items.map(item => `
     <article class="video-card" data-cat="${item.cat}">
-      <div class="video-media ${item.landscape ? 'is-43' : ''}">
+      <div class="video-media ${item.landscape ? 'is-43' : ''}" data-facade-src="${item.src}" data-facade-poster="${item.poster}" data-facade-speed="${item.speed}" data-facade-landscape="${item.landscape ? '1' : '0'}">
         <div class="vid-overlay-top"><span class="vid-badge-auto">Autonomous</span></div>
-        <video controls playsinline muted loop preload="none" poster="${item.poster}" data-lazy-video data-default-speed="${item.speed}">
-          <source data-src="${item.src}" type="video/mp4">
-        </video>
+        <img class="vid-facade-poster" src="${item.poster}" alt="${item.title}" loading="lazy">
+        <button type="button" class="vid-play-overlay is-sm" data-play-facade aria-label="Play ${item.title}">
+          <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+        </button>
       </div>
       <div class="video-meta">
         <div class="gen-meta-top">
@@ -380,6 +515,20 @@ function setupRealWorldSection() {
       </div>
     </article>
   `).join('');
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-play-facade]');
+    if (!btn) return;
+    const box = btn.closest('[data-facade-src]');
+    if (!box) return;
+    mountCardVideo(box, {
+      src: box.dataset.facadeSrc,
+      poster: box.dataset.facadePoster,
+      speed: Number(box.dataset.facadeSpeed) || 2,
+      landscape: box.dataset.facadeLandscape === '1',
+      exclusive: true,
+    });
+  });
 
   $('#gallery-filters').addEventListener('click', e => {
     const btn = e.target.closest('[data-filter]');
@@ -573,38 +722,61 @@ function setupMethodSection() {
 function setupSimGrid() {
   const grid = $('#sim-grid');
   if (!grid) return;
-  grid.innerHTML = SIM_TASKS.map(t => `
-    <article class="sim-card" data-sim-key="${t.key}">
-      <div class="sim-media">
-        <span class="sim-lvl-badge" data-sim-lvl>L0</span>
-        <span class="sim-score-badge">${t.avg.toFixed(1)}%</span>
-        <video class="sim-tp" muted loop playsinline controls preload="none" poster="${t.tpPoster}" data-lazy-video>
-          <source data-src="${t.tp}" type="video/mp4">
-        </video>
-        <div class="sim-pip">
-          <span>Head RGB</span>
-          <video class="sim-head" muted loop playsinline preload="none" data-lazy-video>
-            <source data-src="${t.head}" type="video/mp4">
+  grid.innerHTML = SIM_TASKS.map(t => {
+    const headPoster = t.head.replace(/\.mp4$/, '.jpg');
+    return `
+      <article class="sim-card" data-sim-key="${t.key}">
+        <div class="sim-media">
+          <span class="sim-lvl-badge" data-sim-lvl>L0</span>
+          <span class="sim-score-badge">${t.avg.toFixed(1)}%</span>
+          <video class="sim-tp" muted loop playsinline controls preload="none" poster="${t.tpPoster}">
+            <source data-src="${t.tp}" type="video/mp4">
           </video>
+          <button type="button" class="vid-play-overlay is-sm" data-play-sim aria-label="Play ${t.name} simulation rollout">
+            <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+          </button>
+          <div class="sim-pip">
+            <span>Head RGB</span>
+            <video class="sim-head" muted loop playsinline preload="none" poster="${headPoster}">
+              <source data-src="${t.head}" type="video/mp4">
+            </video>
+          </div>
         </div>
-      </div>
-      <div class="sim-body">
-        <div class="sim-body-top">
-          <h4>${t.name}</h4>
-          <span class="sim-l012">L0/L1/L2: ${t.scores}</span>
+        <div class="sim-body">
+          <div class="sim-body-top">
+            <h4>${t.name}</h4>
+            <span class="sim-l012">L0/L1/L2: ${t.scores}</span>
+          </div>
+          <p>${t.desc}</p>
         </div>
-        <p>${t.desc}</p>
-      </div>
-    </article>
-  `).join('');
+      </article>
+    `;
+  }).join('');
+
+  const playSimCard = card => {
+    const tp = $('.sim-tp', card);
+    const hd = $('.sim-head', card);
+    const overlay = $('[data-play-sim]', card);
+    hydrateVideo(tp);
+    hydrateVideo(hd);
+    overlay?.setAttribute('hidden', '');
+    tp?.play().catch(() => {});
+  };
 
   $$('.sim-card', grid).forEach(card => {
     const key = card.dataset.simKey;
     const tp = $('.sim-tp', card);
     const hd = $('.sim-head', card);
     const badge = $('[data-sim-lvl]', card);
+    const overlay = $('[data-play-sim]', card);
 
-    tp.addEventListener('play', () => { hd.currentTime = tp.currentTime; hd.play().catch(() => {}); });
+    overlay?.addEventListener('click', () => playSimCard(card));
+    tp.addEventListener('play', () => {
+      hydrateVideo(hd);
+      overlay?.setAttribute('hidden', '');
+      hd.currentTime = tp.currentTime;
+      hd.play().catch(() => {});
+    });
     tp.addEventListener('pause', () => hd.pause());
     tp.addEventListener('seeked', () => { hd.currentTime = tp.currentTime; });
     tp.addEventListener('timeupdate', () => {
@@ -619,17 +791,21 @@ function setupSimGrid() {
     });
   });
 
-  if (!reducedMotion.matches) {
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(e => {
-        const tp = $('.sim-tp', e.target);
-        if (!tp) return;
-        if (e.isIntersecting) tp.play().catch(() => {});
-        else tp.pause();
-      });
-    }, { threshold: 0.25 });
-    $$('.sim-card', grid).forEach(c => io.observe(c));
-  }
+  const playAllBtn = $('#sim-play-all');
+  playAllBtn?.addEventListener('click', () => {
+    const cards = $$('.sim-card', grid);
+    const allPlaying = cards.every(c => {
+      const v = $('.sim-tp', c);
+      return v && !v.paused;
+    });
+    if (allPlaying) {
+      cards.forEach(c => $('.sim-tp', c)?.pause());
+      playAllBtn.textContent = '▶ Play all 6 rollouts';
+    } else {
+      cards.forEach(playSimCard);
+      playAllBtn.textContent = 'Ⅱ Pause all 6 rollouts';
+    }
+  });
 }
 
 // ------------------------------------------------------------------ 05 · Quantitative Benchmarks & Tables
@@ -712,27 +888,16 @@ function setupResultsSection() {
   }));
 }
 
-// ------------------------------------------------------------------ Lazy Videos & Chrome
+// ------------------------------------------------------------------ Card Speed Controls (no eager video preloading)
 function setupLazyVideos() {
-  const load = v => {
-    const s = $('source', v);
-    if (s?.dataset.src) { s.src = s.dataset.src; delete s.dataset.src; v.load(); }
-  };
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(e => { if (e.isIntersecting) { load(e.target); io.unobserve(e.target); } });
-  }, { rootMargin: '360px' });
-
-  $$('[data-lazy-video]').forEach(v => {
-    io.observe(v);
-    const sp = Number(v.dataset.defaultSpeed);
-    if (sp) v.addEventListener('loadedmetadata', () => { v.playbackRate = sp; });
-  });
-
   document.addEventListener('change', e => {
     const sel = e.target.closest('[data-card-speed]');
     if (!sel) return;
-    const vid = $('video', sel.closest('.video-card, .gen-card'));
+    const card = sel.closest('.video-card, .gen-card');
+    const vid = $('video', card);
     if (vid) vid.playbackRate = Number(sel.value);
+    const box = $('[data-facade-src]', card);
+    if (box) box.dataset.facadeSpeed = sel.value;
   });
 }
 

@@ -107,9 +107,15 @@
 
           <div class="hero-stage-body">
             <div data-hero-panel="overview" class="overview-player-wrap">
-              <video id="hero-overview-video" controls playsinline preload="metadata" poster="assets/videos/overview.jpg">
-                <source src="assets/videos/overview.mp4" type="video/mp4">
-              </video>
+              <div class="overview-video-box" id="overview-video-box">
+                <video id="hero-overview-video" controls playsinline preload="none" poster="assets/videos/overview.jpg">
+                  <source data-src="assets/videos/overview.mp4" type="video/mp4">
+                </video>
+                <button type="button" class="vid-play-overlay is-lg" id="overview-play-cover" aria-label="Play 4:59 Narrated Overview Video">
+                  <span class="play-ring"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+                  <span class="play-cap">Play Narrated Overview · 4:59</span>
+                </button>
+              </div>
               <div class="chapter-strip" id="overview-chapters" role="group" aria-label="Jump to video chapter"></div>
             </div>
 
@@ -463,7 +469,10 @@
             <p class="sec-kicker"><b>05</b>SIMPLE Benchmark · Closed-Loop Rollouts</p>
             <h2 id="sim-title">96.7% across six tasks &amp; three randomization levels</h2>
           </div>
-          <p class="sec-deck">Camera-stabilized closed-loop execution paired with the robot’s synchronized onboard head RGB inset across L0 (distractors), L1 (materials &amp; lighting), and L2 (initial poses).</p>
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:540px">
+            <p class="sec-deck">Camera-stabilized closed-loop execution paired with the robot’s synchronized onboard head RGB inset across L0 (distractors), L1 (materials &amp; lighting), and L2 (initial poses).</p>
+            <button type="button" class="btn" id="sim-play-all">▶ Play all 6 rollouts</button>
+          </div>
         </div>
         <div class="sim-grid" id="sim-grid"></div>
       </div>
