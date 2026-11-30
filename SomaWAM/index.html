@@ -9,7 +9,7 @@
   <meta property="og:description" content="Body-grounded humanoid World Action Model: 96.7% on SIMPLE, 76.3% across six real-world Unitree G1 tasks, 8.8 Hz on 1× RTX 4090.">
   <meta property="og:type" content="website">
   <title>SomaWAM: Learning How the Body Meets the World</title>
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/logos/ghost-favicon.png" type="image/png">
   <link rel="preload" href="assets/fonts/source-sans-3-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/source-sans-3-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <script type="importmap">
@@ -24,15 +24,19 @@
   <!-- Compact mobile bar (hidden on desktop where sticky left TOC is active) -->
   <header class="mobile-bar">
     <a class="wordmark" href="#overview">
-      <span class="torque-pill-mark" aria-hidden="true"></span>
+      <img class="ghost-mark" src="assets/logos/ghost-mark.png" alt="" width="32" height="32">
       <span>Soma<b>WAM</b></span>
     </a>
     <a class="pill-btn" style="height:32px;padding:0 13px;font-size:13px" href="#cite">Cite</a>
   </header>
 
   <div class="page-frame">
-    <!-- QUIET STICKY LEFT TOC -->
+    <!-- QUIET STICKY LEFT TOC WITH GHOSTED G1 EMBLEM -->
     <aside class="side-toc" aria-label="On this page">
+      <a class="toc-brand" href="#overview" aria-label="SomaWAM home">
+        <img class="ghost-mark" src="assets/logos/ghost-mark.png" alt="" width="38" height="38">
+        <span>Soma<b>WAM</b></span>
+      </a>
       <p class="toc-kicker">On This Page</p>
       <nav>
         <a href="#overview" class="is-active">Overview</a>
@@ -50,18 +54,28 @@
 
       <!-- ========================================================= ACT 1 · OVERVIEW -->
       <section class="hero-sec" id="overview" aria-labelledby="hero-title">
-        <p class="hero-kicker"><span class="torque-pill-mark" aria-hidden="true"></span>Peking University · Humanoid World Action Model</p>
-        <h1 id="hero-title">
-          <span class="brand">SomaWAM</span>: Learning How the Body Meets the World
-        </h1>
+        <div class="hero-top-grid">
+          <div>
+            <p class="hero-kicker">Peking University · Humanoid World Action Model</p>
+            <h1 id="hero-title">
+              <span class="brand">SomaWAM</span>: Learning How the Body Meets the World
+            </h1>
+            <a class="simple-spotlight" href="#simple-results">
+              <span class="sp-badge">SIMPLE SOTA</span>
+              <strong>96.7%</strong>
+              <span class="sp-sub">overall success (+21.5 pp vs. Ψ₀ · +12.1 pp vs. GPT-6 ICL) →</span>
+            </a>
+          </div>
+          <img class="hero-ghost-fig" src="assets/logos/ghost-hero.png" alt="Unitree G1 whole-body kneeling motion sequence" width="172" height="173">
+        </div>
 
         <div class="hero-authors-block">
           <div class="authors" aria-label="Paper authors">
             <p class="author-row">
-              <span><a href="https://wang-yinxi.github.io/" target="_blank" rel="noopener">Yinxi Wang</a><sup><span class="mk mk-ast">∗</span></sup></span>
-              <span>Yiming Zhang<sup><span class="mk mk-ast">∗</span></sup></span>
-              <span><a href="https://liujiaming1996.github.io/" target="_blank" rel="noopener">Jiaming Liu</a><sup><span class="mk mk-ast">∗</span><span class="mk mk-dag">†</span></sup></span>
-              <span><a href="https://chen-h01.github.io/" target="_blank" rel="noopener">Hao Chen</a><sup><span class="mk mk-ast">∗</span></sup></span>
+              <span><a href="https://wang-yinxi.github.io/" target="_blank" rel="noopener">Yinxi Wang</a><sup>*</sup></span>
+              <span>Yiming Zhang<sup>*</sup></span>
+              <span><a href="https://liujiaming1996.github.io/" target="_blank" rel="noopener">Jiaming Liu</a><sup>*<span class="mk-dag">†</span></sup></span>
+              <span><a href="https://chen-h01.github.io/" target="_blank" rel="noopener">Hao Chen</a><sup>*</sup></span>
             </p>
             <p class="author-row">
               <span>Zeping Xi</span>
@@ -73,7 +87,7 @@
             </p>
           </div>
           <div class="hero-meta-line">
-            <span><sup><span class="mk mk-ast">∗</span></sup> Equal contribution &nbsp;·&nbsp; <sup><span class="mk mk-dag">†</span></sup> Project lead</span>
+            <span><sup>*</sup> Equal contribution &nbsp;·&nbsp; <sup>†</sup> Project lead</span>
             <span class="affil"><span class="logo-pku" role="img" aria-label="Peking University"></span>Peking University</span>
           </div>
           <div class="hero-pills">
@@ -110,9 +124,9 @@
             Humanoid loco-manipulation requires understanding whole-body motion and physical interactions with the environment. Existing World Action Models (WAMs) jointly predict future video and actions, yet egocentric observations capture only part of the body and leave body–environment relationships implicit. We present <strong>SomaWAM</strong>, a body-grounded WAM built on a unified Mixture-of-Transformers architecture that extends joint video–action prediction with two complementary representations. First, we introduce <strong>multi-view 2D skeletal maps</strong> whose geometry encodes 21-keypoint whole-body kinematics and whose bone colors encode normalized joint-torque magnitudes, injected via batch-level stacking as training-time supervision so deployment remains strictly RGB-only. Second, we introduce a structured 60-slot <strong>Robot–Environment Relation Code</strong> predicted in parallel by a coding expert to capture current and anticipated posture, body-part contacts, and scene relations, bridging visual dynamics with whole-body control. Pretrained on 796 hours of humanoid data, SomaWAM achieves <strong>96.7%</strong> success on SIMPLE (+21.5 pp over Ψ₀) and <strong>76.3%</strong> average progress across six real-world Unitree G1 tasks (+21.3 pp over Fast-WAM), while running at <strong>8.8 Hz</strong> (113.7 ms) on a single RTX 4090.
           </p>
           <div class="kpi-strip" aria-label="Headline results">
-            <div class="kpi-item">
+            <div class="kpi-item is-featured">
               <strong>96.7%</strong>
-              <span>SIMPLE Benchmark</span>
+              <span>SIMPLE Benchmark (SOTA)</span>
               <small>+21.5 pp vs. Ψ₀ · +12.1 pp vs. GPT-6 ICL</small>
             </div>
             <div class="kpi-item">
@@ -475,9 +489,24 @@
         <div class="ed-sec-head">
           <div>
             <h2 class="ed-sec-title" id="eval-title">Evaluation Setup &amp; Simulation</h2>
-            <p class="ed-sec-sub">Standardized evaluation across six physical Unitree G1 household tasks, three zero-shot generalization shifts, and six randomized SIMPLE simulation benchmarks.</p>
+            <p class="ed-sec-sub">Standardized evaluation across six randomized SIMPLE simulation benchmarks (96.7% overall) and six physical Unitree G1 household tasks with three zero-shot shifts.</p>
           </div>
         </div>
+
+        <!-- SIMPLE Simulation Rollouts Card (Featured First!) -->
+        <article class="ed-card" id="simulation">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
+            <div>
+              <p class="ed-kicker">Simulation Benchmark · SIMPLE · 96.7% SOTA</p>
+              <h3>96.7% Closed-Loop Success Across L0 / L1 / L2 Randomization</h3>
+            </div>
+            <button type="button" class="pill-btn" id="sim-play-all">▶ Play all 6 rollouts</button>
+          </div>
+          <p class="ed-prose">
+            Click any card below to inspect closed-loop execution paired with the robot’s synchronized onboard <strong>Head RGB</strong> inset across distractor clutter (L0: <strong>98.7%</strong>), lighting and material shifts (L1: <strong>97.7%</strong>), and randomized initial poses (L2: <strong>93.8%</strong>).
+          </p>
+          <div class="sim-grid" id="sim-grid"></div>
+        </article>
 
         <!-- Real-World Setup Figure Card -->
         <article class="ed-card">
@@ -497,21 +526,6 @@
             </button>
           </div>
         </article>
-
-        <!-- SIMPLE Simulation Rollouts Card -->
-        <article class="ed-card" id="simulation">
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
-            <div>
-              <p class="ed-kicker">Simulation Benchmark · SIMPLE</p>
-              <h3>96.7% Closed-Loop Success Across L0 / L1 / L2 Randomization</h3>
-            </div>
-            <button type="button" class="pill-btn" id="sim-play-all">▶ Play all 6 rollouts</button>
-          </div>
-          <p class="ed-prose">
-            Click any card below to inspect closed-loop execution paired with the robot’s synchronized onboard <strong>Head RGB</strong> inset across distractor clutter (L0), lighting and material shifts (L1), and randomized initial poses (L2).
-          </p>
-          <div class="sim-grid" id="sim-grid"></div>
-        </article>
       </section>
 
       <!-- ========================================================= ACT 6 · EXPERIMENTS -->
@@ -523,7 +537,32 @@
           </div>
         </div>
 
-        <!-- Exp Card 1: Real-World & Generalization (Table 2) -->
+        <!-- Exp Card 1: SIMPLE Benchmark (Table 1 — Highlighted 96.7% SOTA!) -->
+        <article class="ed-card" id="simple-results">
+          <p class="ed-kicker">Simulation Benchmark · Table 1 · Highlighted Result</p>
+          <h3>96.7% on SIMPLE Across L0 / L1 / L2 Randomization</h3>
+          <p class="ed-prose">
+            Across 1,800 evaluation episodes (6 tasks × 3 randomization levels × 100 trials), SomaWAM achieves <strong>96.7 ± 0.3%</strong> overall success—exceeding the strongest learned policy Ψ₀ by <strong>+21.5 pp</strong> and GPT-6 Astra in-context learning by <strong>+12.1 pp</strong>, with particularly strong robustness on long-horizon Mobile P&amp;P and L2 pose randomization (<strong>93.8%</strong>).
+          </p>
+          <div class="simple-callout-bar" aria-label="SIMPLE benchmark breakdown">
+            <div class="simple-callout-cell"><strong>96.7%</strong><span>Overall (± 0.3%)</span></div>
+            <div class="simple-callout-cell"><strong>98.7%</strong><span>L0 · Distractors</span></div>
+            <div class="simple-callout-cell"><strong>97.7%</strong><span>L1 · Lighting &amp; Mat.</span></div>
+            <div class="simple-callout-cell"><strong>93.8%</strong><span>L2 · Init. Poses</span></div>
+          </div>
+          <div class="chart-bars" id="simple-bars"></div>
+          <div class="table-scroll">
+            <table class="paper-table">
+              <thead>
+                <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
+              </thead>
+              <tbody id="table-simple-body"></tbody>
+            </table>
+          </div>
+          <p class="table-note">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std across five 20-trial groups.</p>
+        </article>
+
+        <!-- Exp Card 2: Real-World & Generalization (Table 2) -->
         <article class="ed-card">
           <p class="ed-kicker">Real-World Benchmark · Table 2</p>
           <h3>Real-World Loco-Manipulation &amp; Zero-Shot Generalization</h3>
@@ -540,25 +579,6 @@
             </table>
           </div>
           <p class="table-note">Progress scores (%) averaged over 3 runs × 20 trials per task on Unitree G1 + Dex3-1 with SONIC v1.1.</p>
-        </article>
-
-        <!-- Exp Card 2: SIMPLE Benchmark (Table 1) -->
-        <article class="ed-card">
-          <p class="ed-kicker">Simulation Benchmark · Table 1</p>
-          <h3>Comparisons on SIMPLE Across L0 / L1 / L2 Randomization</h3>
-          <p class="ed-prose">
-            Across 1,800 evaluation episodes (6 tasks × 3 randomization levels × 100 trials), SomaWAM achieves <strong>96.7 ± 0.3%</strong> overall success—exceeding the strongest learned policy Ψ₀ by <strong>+21.5 pp</strong> and GPT-6 Astra in-context learning by <strong>+12.1 pp</strong>, with particularly strong robustness on long-horizon Mobile P&amp;P and L2 pose randomization (93.8%).
-          </p>
-          <div class="chart-bars" id="simple-bars"></div>
-          <div class="table-scroll">
-            <table class="paper-table">
-              <thead>
-                <tr><th>Method</th><th>XMovePick</th><th>BendPick</th><th>Handover</th><th>Mobile P&amp;P</th><th>Grasp</th><th>XMoveBendPick</th><th>Overall (%)</th></tr>
-              </thead>
-              <tbody id="table-simple-body"></tbody>
-            </table>
-          </div>
-          <p class="table-note">Success rates (%) reported as L0 / L1 / L2 over 100 trials per level; Overall reports mean ± std across five 20-trial groups.</p>
         </article>
 
         <!-- Exp Card 3: Ablation Studies (Table 3 + Real Carry Box) -->
@@ -597,7 +617,7 @@
       </section>
 
       <footer class="site-footer">
-        <a class="wordmark" href="#overview"><span class="torque-pill-mark" aria-hidden="true"></span><span>Soma<b>WAM</b></span></a>
+        <a class="wordmark" href="#overview"><img class="ghost-mark" src="assets/logos/ghost-mark.png" alt="" width="30" height="30"><span>Soma<b>WAM</b></span></a>
         <span>SomaWAM: Learning How the Body Meets the World · Peking University</span>
         <a href="#overview">Back to top ↑</a>
       </footer>
