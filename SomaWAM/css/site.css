@@ -209,25 +209,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   justify-self: end;
 }
 
-.simple-spotlight {
-  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
-  margin-top: 16px; padding: 7px 14px 7px 9px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #edf4fd 0%, #f3eefe 100%);
-  border: 1px solid #cadbf8;
-  color: var(--ink); font-size: 13.5px; line-height: 1.3;
-  transition: border-color .16s, transform .16s;
-}
-.simple-spotlight:hover { text-decoration: none; border-color: var(--cobalt); transform: translateY(-1px); }
-.simple-spotlight .sp-badge {
-  padding: 2px 9px; border-radius: 999px;
-  background: var(--cobalt); color: #fff;
-  font: 700 10.5px var(--mono); letter-spacing: .5px; text-transform: uppercase;
-}
-.simple-spotlight strong { font: 800 16px/1 var(--sans); color: var(--cobalt); }
-.simple-spotlight .sp-sub { color: var(--ink-2); font-weight: 600; }
-
-.hero-authors-block { margin-top: 20px; text-align: center; }
+.hero-authors-block { margin-top: 18px; text-align: center; }
 .authors { font-size: 15.5px; font-weight: 600; color: var(--ink); }
 .author-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; line-height: 1.72; }
 .author-row span { white-space: nowrap; }
@@ -678,7 +660,6 @@ dialog::backdrop { background: rgba(14, 18, 28, .76); backdrop-filter: blur(6px)
   .ed-card { padding: 18px 14px; overflow-x: clip; }
   .hero-top-grid { grid-template-columns: 1fr; gap: 10px; }
   .hero-ghost-fig { width: 116px; justify-self: center; }
-  .simple-spotlight { border-radius: 14px; font-size: 12.5px; }
   .hero-video-badge { display: none; }
   .overview-video-box .vid-play-overlay { padding-bottom: 12px; gap: 5px; }
   .overview-video-box .play-ring { width: 40px; height: 40px; }
