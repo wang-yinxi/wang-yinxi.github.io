@@ -160,6 +160,51 @@ span.highlight {
   }
 }
 
+/* Education & Research Experience layout */
+.edu-exp-table {
+  width: 100%;
+  border: 0;
+  border-spacing: 0;
+  border-collapse: separate;
+  margin: 0 auto;
+}
+
+.edu-exp-table td {
+  vertical-align: middle;
+  font-size: 14px;
+  line-height: 1.38;
+}
+
+.edu-exp-logo-cell {
+  width: 20%;
+  padding: 10px 20px;
+  text-align: center;
+}
+
+.edu-exp-logo {
+  display: block;
+  width: 108px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.edu-exp-logo-square {
+  width: 96px;
+  border-radius: 4px;
+}
+
+.edu-exp-text-cell {
+  width: 80%;
+  padding: 10px 16px 10px 6px;
+}
+
+.edu-exp-org {
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* Keep the two-column header readable on narrow screens */
 @media (max-width: 600px) {
   body,
@@ -173,5 +218,13 @@ span.highlight {
   }
   .name {
     font-size: 28px;
+  }
+  .edu-exp-logo-cell {
+    width: 24%;
+    padding: 10px 10px;
+  }
+  .edu-exp-text-cell {
+    width: 76%;
+    padding: 10px 12px 10px 4px;
   }
 }
