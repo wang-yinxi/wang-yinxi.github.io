@@ -50,26 +50,30 @@
   };
   let uid = 0;
   const nid = (p) => `${p}-${++uid}`;
+  /* entrance animations: one master tween (linear t) drives staggered items, each eased out */
+  const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  const local = (T, start, dur) => ease((T - start) / dur);
 
   /* ---------------------------------------------------------------- fig-episode */
   V.register("fig-episode", (body, state) => {
     const C = V.color;
-    const MAXT = 35;
-    if (state.t === undefined) state.t = 3;
+    const MAXT = 35, AUTO_T = 5;
+    const intro = !state.played;          // first build: the strip starts empty and plays itself
+    if (state.t === undefined) state.t = intro ? 0 : AUTO_T;
     const W = widthOf(body, 660), narrow = W < 520;
 
     const ctr = V.controls(body);
-    const next = V.el("button", { type: "button", class: "fa-btn" }, ctr, "下一轮 →");
-    const reset = V.el("button", { type: "button", class: "fa-btn" }, ctr, "重置");
+    const next = V.el("button", { type: "button", class: "fa-btn" }, ctr, "Next turn →");
+    const reset = V.el("button", { type: "button", class: "fa-btn" }, ctr, "Reset");
     const turnLbl = V.el("span", { class: "readout" }, ctr, "");
 
     const H = narrow ? 330 : 300;
-    const svg = V.canvas(body, W, H, "ReAct 智能体的一轮，以及上下文随轮数增长");
+    const svg = V.canvas(body, W, H, "One turn of a ReAct agent, and how the context grows over turns");
     const mk = arrowDefs(svg, nid("fa-arr"), C.fg3);
 
     // loop nodes
     const loopG = V.svg("g", {}, svg);
-    const nodes = [["推理", "写一大段思考", C.ours], ["动作", narrow ? "机器人代码" : "几行机器人代码", C.draft], ["观察", narrow ? "画面 + 状态" : "摄像头画面 + 状态", C.kv]];
+    const nodes = [["Reason", narrow ? "Long thinking" : "Think at length", C.ours], ["Act", narrow ? "Robot code" : "Write robot code", C.draft], ["Observe", narrow ? "Frames + state" : "Camera frames + state", C.kv]];
     const nw = narrow ? (W - 2 * 8 - 2 * 26) / 3 : 150, nh = 52, ny = 14;
     const gapX = narrow ? 26 : (W - 3 * nw) / 2 - 20;
     const x0 = narrow ? 8 : 20;
@@ -87,11 +91,11 @@
     const xa = x0 + nw / 2, xc = x0 + 2 * (nw + gapX) + nw / 2, yb = ny + nh + 22;
     V.svg("path", { d: `M${xc},${ny + nh + 4} C${xc},${yb} ${xc - 30},${yb} ${xc - 50},${yb} L${xa + 50},${yb} C${xa + 30},${yb} ${xa},${yb} ${xa},${ny + nh + 6}`,
       fill: "none", stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, loopG);
-    V.text(loopG, (xa + xc) / 2, yb + 16, "重复 30–40 轮，每轮的输出都留在历史里", { "font-size": 12, class: "muted", "text-anchor": "middle" });
+    V.text(loopG, (xa + xc) / 2, yb + 16, narrow ? "30–40 turns; every output stays in the history" : "Repeat for 30–40 turns; every output stays in the history", { "font-size": 12, class: "muted", "text-anchor": "middle" });
 
     // context strip
     const sy = narrow ? 150 : 142;
-    V.text(svg, 0, sy - 12, "上下文（示意）", { "font-size": 13, "font-weight": 600 });
+    V.text(svg, 0, sy - 12, "Context (schematic)", { "font-size": 13, "font-weight": 600 });
     const sx0 = 0, sw = W - 2, sh = 22;
     V.svg("rect", { x: sx0, y: sy, width: sw, height: sh, rx: 4, fill: "none", stroke: C.rule, "stroke-dasharray": "3 3" }, svg);
     const per = sw / MAXT;           // width of one turn at the fixed scale
@@ -99,49 +103,65 @@
     const usum = units.obs + units.reason + units.act;
     const stripG = V.svg("g", {}, svg);
     const legendY = sy + sh + 24;
-    [["推理", C.ours], ["动作", C.draft], ["观察", C.kv]].forEach(([t, c], i) => {
-      const lx = i * 78;
+    [["Reasoning", C.ours], ["Actions", C.draft], ["Observations", C.kv]].forEach(([t, c], i) => {
+      const lx = i * 92;
       swatch(svg, lx, legendY, c); V.text(svg, lx + 14, legendY, t, { "font-size": 12, class: "muted" });
     });
     const histLbl = narrow ? V.text(svg, 0, legendY + 20, "", { "font-size": 12, class: "muted" }) : V.text(svg, W - 2, legendY, "", { "font-size": 12, class: "muted", "text-anchor": "end" });
 
     // time bar for one task
     const ty = legendY + (narrow ? 66 : 44);
-    V.text(svg, 0, ty - 12, `一个任务的时间（中位 ${D.episode.medianMin} 分钟）`, { "font-size": 13, "font-weight": 600 });
+    V.text(svg, 0, ty - 12, `Time for one task (median ${D.episode.medianMin} min)`, { "font-size": 13, "font-weight": 600 });
     const tw = W - 2, th = 16, share = D.episode.modelShare;
     const wGen = tw * share - 1, wRob = tw * (1 - share) - 1;
     const genBar = V.svg("rect", { x: 0, y: ty, width: wGen, height: th, rx: 3, fill: C.ours }, svg);
     const robBar = V.svg("rect", { x: wGen + 2, y: ty, width: Math.max(wRob, 2), height: th, rx: 2, fill: C.base }, svg);
-    V.hover(genBar, `<b>模型生成</b><br><span class="mono">${V.pct(share, 1)}</span> 的时间<br><span class="k">约 ${V.fmt(D.episode.medianMin * share, 1)} 分钟（按中位 10 分钟）</span>`);
-    V.hover(robBar, `<b>机器人执行与仿真</b><br><span class="mono">${V.pct(1 - share, 1)}</span> 的时间`);
-    V.text(svg, 0, ty + th + 18, `模型生成 ${V.pct(share, 1)}`, { "font-size": 12.5 });
-    V.text(svg, tw, ty + th + 18, `机器人执行与仿真 ${V.pct(1 - share, 1)}`, { "font-size": 12.5, "text-anchor": "end", class: "muted" });
+    V.hover(genBar, `<b>Model generating</b><br><span class="mono">${V.pct(share, 1)}</span> of the time<br><span class="k">about ${V.fmt(D.episode.medianMin * share, 1)} min of a 10-min median task</span>`);
+    V.hover(robBar, `<b>Robot execution and simulation</b><br><span class="mono">${V.pct(1 - share, 1)}</span> of the time`);
+    V.text(svg, 0, ty + th + 18, `Model generating ${V.pct(share, 1)}`, { "font-size": 12.5 });
+    V.text(svg, tw, ty + th + 18, `${narrow ? "Robot + sim" : "Robot execution and simulation"} ${V.pct(1 - share, 1)}`, { "font-size": 12.5, "text-anchor": "end", class: "muted" });
     svg.setAttribute("viewBox", `0 0 ${W} ${ty + th + 28}`);
 
-    function drawStrip() {
+    // tf: turns drawn, possibly fractional while a turn is being played (its segments fill left to right)
+    function drawStrip(tf = state.t) {
       stripG.innerHTML = "";
-      for (let k = 0; k < state.t; k++) {
+      const nT = Math.ceil(tf - 1e-9);
+      for (let k = 0; k < nT; k++) {
         let x = sx0 + k * per + 0.75;
         const inner = per - 1.5;
-        const segs = [["obs", "观察", C.kv], ["reason", "推理", C.ours], ["act", "动作", C.draft]];
+        let left = inner * Math.min(1, tf - k);
+        const segs = [["obs", "Observation", C.kv], ["reason", "Reasoning", C.ours], ["act", "Action", C.draft]];
         segs.forEach(([key, name, col]) => {
-          const w = Math.max(inner * units[key] / usum, 1.4);
-          const r = V.svg("rect", { x, y: sy + 1, width: w, height: sh - 2, fill: col, "fill-opacity": k === state.t - 1 ? 1 : 0.82 }, stripG);
-          V.hover(r, `<b>第 ${k + 1} 轮 · ${name}</b><br><span class="k">比例为示意</span>`);
-          x += w;
+          const w = Math.min(Math.max(inner * units[key] / usum, 1.4), left);
+          if (w <= 0) return;
+          const r = V.svg("rect", { x, y: sy + 1, width: w, height: sh - 2, fill: col, "fill-opacity": k === nT - 1 ? 1 : 0.82 }, stripG);
+          V.hover(r, `<b>Turn ${k + 1} · ${name}</b><br><span class="k">proportions are schematic</span>`);
+          x += w; left -= w;
         });
       }
-      if (state.t > 0) {
-        const lx = sx0 + state.t * per;
+      if (tf > 0) {
+        const lx = sx0 + tf * per;
         V.svg("line", { x1: lx, y1: sy - 4, x2: lx, y2: sy + sh + 4, stroke: C.fg, "stroke-width": 1.2 }, stripG);
       }
-      turnLbl.textContent = `第 ${state.t} 轮`;
-      histLbl.textContent = state.t >= 30 ? "真实任务里，历史已超过 20 万 token" : `${state.t} 轮的历史（满格 = ${MAXT} 轮）`;
+      turnLbl.textContent = `Turn ${state.t}`;
+      histLbl.textContent = state.t >= 30 ? "In a real task the history is past 200k tokens by now" : `History of ${state.t} turn${state.t === 1 ? "" : "s"} (full bar = ${MAXT} turns)`;
       next.disabled = state.t >= MAXT;
     }
-    next.addEventListener("click", () => { state.t = Math.min(MAXT, state.t + 1); drawStrip(); });
-    reset.addEventListener("click", () => { state.t = 1; drawStrip(); });
+    let auto = intro;                    // a click on either button takes over from the auto-play
+    next.addEventListener("click", () => { auto = false; state.t = Math.min(MAXT, state.t + 1); drawStrip(); });
+    reset.addEventListener("click", () => { auto = false; state.t = 1; drawStrip(); });
     drawStrip();
+    if (intro) V.onVisible(svg, () => {
+      state.played = true;
+      if (!auto) return;
+      if (V.reduced()) { state.t = AUTO_T; drawStrip(); return; }
+      const play = (k) => {
+        if (!auto || k >= AUTO_T) return;
+        state.t = k + 1;
+        V.tween(k, k + 1, 620, (v) => { if (auto) drawStrip(v); }, () => { if (auto) { drawStrip(); setTimeout(() => play(k + 1), 140); } });
+      };
+      setTimeout(() => play(0), 200);
+    }, 0.4);
   });
 
   /* ---------------------------------------------------------------- fig-arch */
@@ -152,30 +172,31 @@
     if (state.layer === undefined) state.layer = null;
 
     const H = narrow ? 190 : 150;
-    const svg = V.canvas(body, W, H, "Qwen3.8-27B 的 64 层与两端");
+    const intro = !state.played;
+    const svg = V.canvas(body, W, H, "The 64 layers of Qwen3.8-27B and what sits at either end");
     const mk = arrowDefs(svg, nid("fa-arr"), C.fg3);
     const isAttn = (i) => i % A.fullEvery === A.fullEvery - 1;
 
     let bx0, bx1, by, bh;
     if (!narrow) {
       // input
-      V.svg("rect", { x: 0, y: 40, width: 74, height: 52, rx: 8, fill: C.bg2 }, svg);
-      V.text(svg, 37, 62, "摄像头", { "font-size": 12.5, "text-anchor": "middle" });
-      V.text(svg, 37, 78, "画面", { "font-size": 12.5, "text-anchor": "middle" });
-      V.svg("line", { x1: 78, y1: 66, x2: 96, y2: 66, stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, svg);
-      V.svg("rect", { x: 100, y: 40, width: 82, height: 52, rx: 8, fill: C.bg2 }, svg);
-      V.text(svg, 141, 62, "视觉编码器", { "font-size": 12.5, "text-anchor": "middle" });
-      V.text(svg, 141, 78, `${VISION_LAYERS} 层`, { "font-size": 11.5, "text-anchor": "middle", class: "muted" });
-      V.svg("line", { x1: 186, y1: 66, x2: 204, y2: 66, stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, svg);
+      V.svg("rect", { x: 0, y: 40, width: 66, height: 52, rx: 8, fill: C.bg2 }, svg);
+      V.text(svg, 33, 62, "Camera", { "font-size": 12.5, "text-anchor": "middle" });
+      V.text(svg, 33, 78, "frames", { "font-size": 12.5, "text-anchor": "middle" });
+      V.svg("line", { x1: 70, y1: 66, x2: 86, y2: 66, stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, svg);
+      V.svg("rect", { x: 90, y: 40, width: 96, height: 52, rx: 8, fill: C.bg2 }, svg);
+      V.text(svg, 138, 62, "Vision encoder", { "font-size": 12, "text-anchor": "middle" });
+      V.text(svg, 138, 78, `${VISION_LAYERS} layers`, { "font-size": 11.5, "text-anchor": "middle", class: "muted" });
+      V.svg("line", { x1: 190, y1: 66, x2: 206, y2: 66, stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, svg);
       bx0 = 212; bx1 = 790; by = 22; bh = 88;
       V.svg("line", { x1: bx1 + 6, y1: 66, x2: bx1 + 24, y2: 66, stroke: C.fg3, "stroke-width": 1.3, "marker-end": mk }, svg);
       V.svg("rect", { x: bx1 + 28, y: 40, width: W - bx1 - 28, height: 52, rx: 8, fill: C.bg2 }, svg);
-      V.text(svg, (bx1 + 28 + W) / 2, 62, `输出头 ${A.headGB} GB`, { "font-size": 12.5, "text-anchor": "middle" });
-      V.text(svg, (bx1 + 28 + W) / 2, 78, `${V.int(A.vocab)} 个词`, { "font-size": 11.5, "text-anchor": "middle", class: "muted" });
+      V.text(svg, (bx1 + 28 + W) / 2, 62, `Output head ${A.headGB} GB`, { "font-size": 12.5, "text-anchor": "middle" });
+      V.text(svg, (bx1 + 28 + W) / 2, 78, `${V.int(A.vocab)} words`, { "font-size": 11.5, "text-anchor": "middle", class: "muted" });
     } else {
-      V.text(svg, 0, 14, `摄像头画面 → 视觉编码器（${VISION_LAYERS} 层）→`, { "font-size": 12, class: "muted" });
+      V.text(svg, 0, 14, `Camera frames → vision encoder (${VISION_LAYERS} layers) →`, { "font-size": 12, class: "muted" });
       bx0 = 0; bx1 = W; by = 28; bh = 96;
-      V.text(svg, W, by + bh + 34, `→ 输出头（${A.headGB} GB，${V.int(A.vocab)} 个词）`, { "font-size": 12, class: "muted", "text-anchor": "end" });
+      V.text(svg, W, by + bh + 34, `→ output head (${A.headGB} GB, ${V.int(A.vocab)} words)`, { "font-size": 12, class: "muted", "text-anchor": "end" });
     }
     const step = (bx1 - bx0) / A.layers, bw = Math.max(step - 2, 2);
     const barG = V.svg("g", {}, svg);
@@ -183,21 +204,31 @@
     for (let i = 0; i < A.layers; i++) {
       const x = bx0 + i * step + 1;
       const col = isAttn(i) ? C.kv : C.gdn;
-      const r = V.svg("rect", { x, y: by, width: bw, height: bh, rx: Math.min(2, bw / 2), fill: col, "fill-opacity": 0.9 }, barG);
+      const r = V.svg("rect", { x, y: intro ? by + bh : by, width: bw, height: intro ? 0 : bh, rx: Math.min(2, bw / 2), fill: col, "fill-opacity": 0.9 }, barG);
       bars.push(r);
       const hit = V.svg("rect", { x: x - 1, y: by - 6, width: step, height: bh + 12, fill: "transparent" }, barG);
       hit.addEventListener("pointerenter", () => { state.layer = i; paint(); });
       hit.addEventListener("pointerleave", () => { state.layer = null; paint(); });
       hit.addEventListener("click", () => { state.layer = i; paint(); });
     }
+    if (intro) V.onVisible(svg, () => {
+      state.played = true;
+      const STAG = 11, DUR = 640, D = STAG * (A.layers - 1) + DUR;
+      V.tween(0, 1, D, (_, t) => {
+        bars.forEach((r, i) => {
+          const h = bh * local(t * D, i * STAG, DUR);
+          r.setAttribute("y", String(by + bh - h)); r.setAttribute("height", String(h));
+        });
+      });
+    });
     // axis ticks + legend
     const ly = by + bh + (narrow ? 50 : 20);
     [0, 16, 32, 48, 63].forEach((i) => V.text(svg, bx0 + (i + 0.5) * step, by + bh + 14, String(i), { "font-size": 11, class: "faint", "text-anchor": "middle" }));
-    if (!narrow) V.text(svg, bx0 - 6, by + bh + 14, "层", { "font-size": 11, class: "faint", "text-anchor": "end" });
+    if (!narrow) V.text(svg, bx0 - 6, by + bh + 14, "layer", { "font-size": 11, class: "faint", "text-anchor": "end" });
     const lg = V.svg("g", {}, svg);
-    swatch(lg, bx0, ly + 12, C.gdn); V.text(lg, bx0 + 14, ly + 12, "线性注意力（Gated DeltaNet），48 层", { "font-size": 12, class: "muted" });
-    const l2 = narrow ? 0 : 250;
-    swatch(lg, bx0 + l2, ly + (narrow ? 30 : 12), C.kv); V.text(lg, bx0 + l2 + 14, ly + (narrow ? 30 : 12), "标准注意力，第 3、7、…、63 层，共 16 层", { "font-size": 12, class: "muted" });
+    swatch(lg, bx0, ly + 12, C.gdn); V.text(lg, bx0 + 14, ly + 12, "Linear attention (Gated DeltaNet), 48 layers", { "font-size": 12, class: "muted" });
+    const l2 = narrow ? 0 : 300;
+    swatch(lg, bx0 + l2, ly + (narrow ? 30 : 12), C.kv); V.text(lg, bx0 + l2 + 14, ly + (narrow ? 30 : 12), "Full attention: layers 3, 7, …, 63 (16 layers)", { "font-size": 12, class: "muted" });
     svg.setAttribute("viewBox", `0 0 ${W} ${ly + (narrow ? 38 : 20)}`);
 
     const detail = V.el("div", { class: "fa-detail", "aria-live": "polite" }, body);
@@ -207,11 +238,11 @@
       });
       const i = state.layer;
       if (i === null) {
-        detail.innerHTML = `悬停任意一层，看它推理时带着什么状态。每一层还都有一个 MLP（${V.int(A.hidden)} → ${V.int(A.mlp)} → ${V.int(A.hidden)}）。`;
+        detail.innerHTML = `Hover a layer to see what state it carries at inference time. Every layer also has an MLP (${V.int(A.hidden)} → ${V.int(A.mlp)} → ${V.int(A.hidden)}).`;
       } else if (isAttn(i)) {
-        detail.innerHTML = `<b>第 ${i} 层 · 标准注意力</b><br>带着：这一层所有历史 token 的 KV，原样保存到任务结束。${A.qHeads} 个查询头共享 ${A.kvHeads} 个 KV 头，每头 ${A.headDim} 维；16 层合计每个 token <b>${A.kvBytesPerToken / 1024} KB</b>，随上下文线性增长。`;
+        detail.innerHTML = `<b>Layer ${i} · full attention</b><br>Carries: the KV of every past token at this layer, kept verbatim until the task ends. ${A.qHeads} query heads share ${A.kvHeads} KV heads of ${A.headDim} dimensions each; across the 16 layers that is <b>${A.kvBytesPerToken / 1024} KB</b> per token, growing linearly with the context.`;
       } else {
-        detail.innerHTML = `<b>第 ${i} 层 · 线性注意力（Gated DeltaNet）</b><br>带着：一块固定大小的"记忆"（递归状态加一个短卷积状态），每读一个 token 就整体改写一次。48 层合计 <b>${A.gdnStateMB} MB</b>，不随上下文变长。`;
+        detail.innerHTML = `<b>Layer ${i} · linear attention (Gated DeltaNet)</b><br>Carries: a fixed-size "memory" (a recurrent state plus a short convolution state), rewritten in full at every token. Across the 48 layers it totals <b>${A.gdnStateMB} MB</b>, whatever the context length.`;
       }
     }
     paint();
@@ -219,12 +250,12 @@
     // state cards
     const cards = V.el("div", { class: "fa-cards" }, body);
     const c1 = V.el("div", { class: "fa-card" }, cards);
-    V.el("div", { class: "t" }, c1, `<span class="sw" style="background:${C.gdn}"></span>记忆（递归状态）`);
+    V.el("div", { class: "t" }, c1, `<span class="sw" style="background:${C.gdn}"></span>Memory (recurrent state)`);
     V.el("div", { class: "big" }, c1, `${A.gdnStateMB} MB`);
-    V.el("div", {}, c1, "48 层合计，大小固定；每个 token 改写一次，带到下一个 token。");
+    V.el("div", {}, c1, "Total over 48 layers, fixed in size; rewritten at every token and carried on to the next.");
 
     const c2 = V.el("div", { class: "fa-card" }, cards);
-    V.el("div", { class: "t" }, c2, `<span class="sw" style="background:${C.kv}"></span>注意力 KV`);
+    V.el("div", { class: "t" }, c2, `<span class="sw" style="background:${C.kv}"></span>Attention KV`);
     const kvBig = V.el("div", { class: "big" }, c2, "");
     const kvTxt = V.el("div", {}, c2, "");
     const kvBarW = 100;
@@ -235,17 +266,17 @@
     const updKV = () => {
       const gb = A.kvBytesPerToken * state.ctx / 1e9;
       kvBig.textContent = `${V.fmt(gb, 1)} GB`;
-      kvTxt.textContent = `上下文 ${V.int(state.ctx)} 个 token 时；每个 token ${A.kvBytesPerToken / 1024} KB，一直存到任务结束。`;
+      kvTxt.textContent = `At a context of ${V.int(state.ctx)} tokens; ${A.kvBytesPerToken / 1024} KB per token, kept until the task ends.`;
       kvFill.setAttribute("width", String(kvBarW * state.ctx / A.maxContext));
     };
-    V.slider(c2, { label: "上下文", min: 0, max: A.maxContext, step: 2048, value: state.ctx, format: fmtK,
+    V.slider(c2, { label: "Context", min: 0, max: A.maxContext, step: 2048, value: state.ctx, format: fmtK,
       onInput: (v) => { state.ctx = v; updKV(); } });
     updKV();
 
     const c3 = V.el("div", { class: "fa-card" }, cards);
-    V.el("div", { class: "t" }, c3, `<span class="sw" style="background:${C.draft}"></span>草稿窗口`);
-    V.el("div", { class: "big" }, c3, `${V.int(A.draft.window)} token`);
-    V.el("div", {}, c3, `${A.draft.layers} 层的草稿模型只看最近 ${V.int(A.draft.window)} 个 token，一次并行猜 ${A.draft.block} 个；窗口滑走后前面的就不要了。`);
+    V.el("div", { class: "t" }, c3, `<span class="sw" style="background:${C.draft}"></span>Draft window`);
+    V.el("div", { class: "big" }, c3, `${V.int(A.draft.window)} tokens`);
+    V.el("div", {}, c3, `The ${A.draft.layers}-layer draft model sees only the latest ${V.int(A.draft.window)} tokens and guesses ${A.draft.block} at once; whatever slides out of the window is dropped.`);
   });
 
   /* ---------------------------------------------------------------- fig-latency */
@@ -253,38 +284,43 @@
     const C = V.color, L = D.latency, P = L.production, BW = L.bandwidthTBs;
     const W = widthOf(body, 960), narrow = W < 700;
     const ours = L.presets.find((p) => p.key === "ours");
+    const intro = !state.played;
     if (state.gb === undefined) { state.gb = ours.gb; state.tok = ours.tokens; state.oh = ours.overheadMs; }
 
     // top: stacked bar of the production step
-    const top = V.canvas(body, W, narrow ? 104 : 86, "生产部署一步解码的时间构成");
-    V.text(top, 0, 14, `生产部署一步解码：${P.stepMs} ms，确认 ${P.tokens} 个 token`, { "font-size": 13, "font-weight": 600 });
-    const segs = [["读权重", P.weightMs, C.base, `每步读 ${P.readGB} GB 权重（含 MTP 草稿块，输出头读 4 遍），按实测带宽 ${BW} TB/s`],
-                  ["读 KV", P.kvMs, C.kv, "按真实上下文长度估算的一次 KV 读取"],
-                  ["其余", P.otherMs, C.fg5, "实测步长减去上面两项：采样、调度、草稿等"]];
+    const top = V.canvas(body, W, narrow ? 104 : 86, "Where one production decode step spends its time");
+    V.text(top, 0, 14, `${narrow ? "Production step" : "One production decode step"}: ${P.stepMs} ms, ${P.tokens} tokens confirmed`, { "font-size": 13, "font-weight": 600 });
+    const segs = [["Read weights", P.weightMs, C.base, `Each step reads ${P.readGB} GB of weights (MTP draft block included, output head read 4 times) at the measured ${BW} TB/s`],
+                  ["Read KV", P.kvMs, C.kv, "One KV read, estimated at the real context length"],
+                  ["Other", P.otherMs, C.fg5, "Measured step time minus the two above: sampling, scheduling, drafting and so on"]];
     const bx = 0, bw = W - 2, by = 30, bh = 18;
+    const barClip = nid("fa-clip");
+    const barClipR = V.svg("rect", { x: bx, y: by - 2, width: intro ? 0 : bw + 2, height: bh + 4 }, V.svg("clipPath", { id: barClip }, V.svg("defs", {}, top)));
+    const barG = V.svg("g", { "clip-path": `url(#${barClip})` }, top);
     let x = bx;
     segs.forEach(([name, ms, col, note], i) => {
       const w = bw * ms / P.stepMs - (i < segs.length - 1 ? 2 : 0);
-      const r = V.svg("rect", { x, y: by, width: Math.max(w, 1.5), height: bh, rx: 3, fill: col }, top);
-      V.hover(r, `<b>${name}</b> <span class="mono">${ms} ms</span>（${V.pct(ms / P.stepMs, 0)}）<br><span class="k">${note}</span>`);
+      const r = V.svg("rect", { x, y: by, width: Math.max(w, 1.5), height: bh, rx: 3, fill: col }, barG);
+      V.hover(r, `<b>${name}</b> <span class="mono">${ms} ms</span> (${V.pct(ms / P.stepMs, 0)})<br><span class="k">${note}</span>`);
       x += w + 2;
     });
-    V.text(top, 0, by + bh + 18, `读权重 ${P.weightMs} ms（${V.pct(P.weightMs / P.stepMs, 0)}）`, { "font-size": 12.5 });
+    V.text(top, 0, by + bh + 18, `Read weights ${P.weightMs} ms (${V.pct(P.weightMs / P.stepMs, 0)})`, { "font-size": 12.5 });
     const kvx = bw * P.weightMs / P.stepMs;
     if (narrow) {
-      V.text(top, bw, by + bh + 18, `读 KV ${P.kvMs} · 其余 ${P.otherMs} ms`, { "font-size": 12, class: "muted", "text-anchor": "end" });
+      V.text(top, bw, by + bh + 18, `KV ${P.kvMs} · other ${P.otherMs} ms`, { "font-size": 12, class: "muted", "text-anchor": "end" });
     } else {
-      V.text(top, kvx + 4, by + bh + 34, `读 KV ${P.kvMs} ms`, { "font-size": 12, class: "muted" });
+      V.text(top, kvx + 4, by + bh + 34, `Read KV ${P.kvMs} ms`, { "font-size": 12, class: "muted" });
       V.svg("line", { x1: kvx + 2, y1: by + bh + 2, x2: kvx + 2, y2: by + bh + 24, stroke: C.rule }, top);
-      V.text(top, bw, by + bh + 18, `其余 ${P.otherMs} ms`, { "font-size": 12, class: "muted", "text-anchor": "end" });
+      V.text(top, bw, by + bh + 18, `Other ${P.otherMs} ms`, { "font-size": 12, class: "muted", "text-anchor": "end" });
     }
 
     // controls + readout
     const ctr = V.controls(body);
     ctr.style.marginTop = "18px";
-    const sGB = V.slider(ctr, { label: "每步读取", min: 5, max: 70, step: 0.1, value: state.gb, format: (v) => `${v.toFixed(1)} GB`, onInput: (v) => { state.gb = v; draw(); } });
-    const sTok = V.slider(ctr, { label: "每步确认", min: 1, max: 8, step: 0.01, value: state.tok, format: (v) => `${v.toFixed(2)} 个`, onInput: (v) => { state.tok = v; draw(); } });
-    const sOh = V.slider(ctr, { label: "其余开销", min: 0, max: 15, step: 0.1, value: state.oh, format: (v) => `${v.toFixed(1)} ms`, onInput: (v) => { state.oh = v; draw(); } });
+    const fmtTok = (v) => `${(+v).toFixed(2)} ${narrow ? "tok" : "tokens"}`;
+    const sGB = V.slider(ctr, { label: narrow ? "Bytes/step" : "Read per step", min: 5, max: 70, step: 0.1, value: state.gb, format: (v) => `${v.toFixed(1)} GB`, onInput: (v) => { state.gb = v; draw(); } });
+    const sTok = V.slider(ctr, { label: narrow ? "Tokens/step" : "Confirmed per step", min: 1, max: 8, step: 0.01, value: state.tok, format: fmtTok, onInput: (v) => { state.tok = v; draw(); } });
+    const sOh = V.slider(ctr, { label: narrow ? "Overhead" : "Other overhead", min: 0, max: 15, step: 0.1, value: state.oh, format: (v) => `${v.toFixed(1)} ms`, onInput: (v) => { state.oh = v; draw(); } });
     const setSlider = (inp, v, f) => { inp.value = v; inp.nextElementSibling.textContent = f(v); };
     const read = V.el("div", { class: "fa-read" }, body);
     const pres = V.el("div", { class: "fa-presets" }, read);
@@ -293,7 +329,7 @@
 
     // plane
     const PH = narrow ? 300 : 330;
-    const svg = V.canvas(body, W, PH, "每步读取字节与每步确认 token 的平面，等速度曲线");
+    const svg = V.canvas(body, W, PH, "Bytes read per step against tokens confirmed per step, with constant-speed curves");
     const m = narrow ? { l: 34, r: 12, t: 14, b: 40 } : { l: 52, r: 120, t: 28, b: 44 };
     const xs = V.scale(0, 70, m.l, W - m.r), ys = V.scale(1, 8, PH - m.b, m.t);
     const clipId = nid("fa-clip");
@@ -308,19 +344,22 @@
       V.text(svg, m.l - 8, ys(t) + 4, String(t), { "font-size": 11, class: "muted", "text-anchor": "end" });
     }
     V.svg("line", { x1: m.l, y1: PH - m.b, x2: W - m.r, y2: PH - m.b, class: "axis" }, svg);
-    V.text(svg, (m.l + W - m.r) / 2, PH - 6, "每步读取的字节（GB）", { "font-size": 12, class: "muted", "text-anchor": "middle" });
-    const yl = V.text(svg, 12, (m.t + PH - m.b) / 2, "每步确认的 token", { "font-size": 12, class: "muted", "text-anchor": "middle" });
+    V.text(svg, (m.l + W - m.r) / 2, PH - 6, "Bytes read per step (GB)", { "font-size": 12, class: "muted", "text-anchor": "middle" });
+    const yl = V.text(svg, 12, (m.t + PH - m.b) / 2, "Tokens confirmed per step", { "font-size": 12, class: "muted", "text-anchor": "middle" });
     yl.setAttribute("transform", `rotate(-90 12 ${(m.t + PH - m.b) / 2})`);
     if (narrow) yl.setAttribute("x", "10");
 
-    const isoG = V.svg("g", { "clip-path": `url(#${clipId})` }, svg);
-    const isoLbl = V.svg("g", {}, svg);
+    // the iso-speed curves sit inside a reveal clip that sweeps left to right on first view
+    const revId = nid("fa-clip");
+    const revR = V.svg("rect", { x: 0, y: 0, width: intro ? m.l : W, height: PH }, V.svg("clipPath", { id: revId }, V.svg("defs", {}, svg)));
+    const isoG = V.svg("g", { "clip-path": `url(#${clipId})` }, V.svg("g", { "clip-path": `url(#${revId})` }, svg));
+    const isoLbl = V.svg("g", { opacity: intro ? 0 : 1 }, svg);
     const preG = V.svg("g", {}, svg);
     const ptG = V.svg("g", {}, svg);
-    V.text(svg, W - m.r, m.t + PH - m.b - m.t - 6, "只算解码，不含预填充", { "font-size": 11.5, class: "faint", "text-anchor": "end" });
+    V.text(svg, W - m.r, m.t + PH - m.b - m.t - 6, "Decode only, prefill excluded", { "font-size": 11.5, class: "faint", "text-anchor": "end" });
 
     // presets
-    const preLabel = { prod: ["生产部署", narrow ? -8 : 8, 16, narrow ? "end" : "start"], dflash: ["官方块扩散（BF16）", -8, -10, "end"], ours: ["我们", 10, -10, "start"] };
+    const preLabel = { prod: ["Production", narrow ? -8 : 8, 16, narrow ? "end" : "start"], dflash: [narrow ? "Block diffusion (BF16)" : "Official block diffusion (BF16)", -8, -10, "end"], ours: ["Ours", 10, -10, "start"] };
     L.presets.forEach((p) => {
       const cx = xs(p.gb), cy = ys(p.tokens);
       const col = p.key === "ours" ? C.ours : p.key === "prod" ? C.base : C.fg3;
@@ -329,10 +368,10 @@
       const [lab, dx, dy, anchor] = preLabel[p.key];
       V.text(g, cx + dx, cy + dy, lab, { "font-size": 12, "text-anchor": anchor, class: "halo" });
       V.svg("circle", { cx, cy, r: 14, fill: "transparent" }, g);
-      V.hover(g, `<b>${p.name}</b><br>每步读 <span class="mono">${p.gb} GB</span> · 确认 <span class="mono">${p.tokens}</span> 个<br>其余开销 <span class="mono">${p.overheadMs} ms</span> → 解码 <span class="mono">${V.fmt(speed(p.gb, p.tokens, p.overheadMs), 0)} tok/s</span><br><span class="k">点击，把滑块设成这一组</span>`);
+      V.hover(g, `<b>${p.name}</b><br>Reads <span class="mono">${p.gb} GB</span> per step · confirms <span class="mono">${p.tokens}</span> tokens<br>Other overhead <span class="mono">${p.overheadMs} ms</span> → decode <span class="mono">${V.fmt(speed(p.gb, p.tokens, p.overheadMs), 0)} tok/s</span><br><span class="k">Click to set the sliders to this point</span>`);
       g.addEventListener("click", () => {
         state.gb = p.gb; state.tok = p.tokens; state.oh = p.overheadMs;
-        setSlider(sGB, p.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, p.tokens, (v) => `${(+v).toFixed(2)} 个`);
+        setSlider(sGB, p.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, p.tokens, fmtTok);
         setSlider(sOh, p.overheadMs, (v) => `${(+v).toFixed(1)} ms`); draw();
       });
       const b = V.el("button", { type: "button", class: "fa-btn" }, pres, p.name);
@@ -356,7 +395,11 @@
         let lx, ly, anchor = "start";
         if (tEnd <= 8) { lx = xs(70) + 6; ly = ys(tEnd) + 4; }
         else { const g8 = (8 * 1000 / S - state.oh) * BW; if (g8 < 0) return; lx = xs(g8); ly = m.t - 8; anchor = "middle"; if (narrow) return; }
-        if (narrow && anchor === "start") { lx = xs(70) - 2; anchor = "end"; ly -= 8; }
+        if (narrow && anchor === "start") {
+          lx = xs(70) - 2; anchor = "end"; ly -= 8;
+          // keep the label clear of the preset dots
+          while (L.presets.some((p) => xs(p.gb) > lx - 56 && xs(p.gb) < lx + 6 && Math.abs(ys(p.tokens) - (ly - 4)) < 11)) ly -= 12;
+        }
         V.text(isoLbl, lx, ly, `${S} tok/s`, { "font-size": 11, class: "faint", "text-anchor": anchor });
       });
       const cx = xs(state.gb), cy = ys(state.tok);
@@ -366,7 +409,7 @@
       V.svg("circle", { cx, cy, r: 2.5, fill: C.fg }, ptG);
       const s = speed(state.gb, state.tok, state.oh);
       const stepMs = state.gb / BW + state.oh;
-      readLine.innerHTML = `解码速度 ≈ <span class="big">${V.fmt(s, 0)}</span> tok/s　=　<span class="mono">${state.tok.toFixed(2)}</span> 个 ÷ （<span class="mono">${state.gb.toFixed(1)} GB</span> ÷ ${BW} TB/s ＋ <span class="mono">${state.oh.toFixed(1)} ms</span>）= ${state.tok.toFixed(2)} 个 ÷ <span class="mono">${stepMs.toFixed(1)} ms</span>`;
+      readLine.innerHTML = `Decode speed ≈ <span class="big">${V.fmt(s, 0)}</span> tok/s &nbsp;=&nbsp; <span class="mono">${state.tok.toFixed(2)}</span> tokens ÷ (<span class="mono">${state.gb.toFixed(1)} GB</span> ÷ ${BW} TB/s + <span class="mono">${state.oh.toFixed(1)} ms</span>) = ${state.tok.toFixed(2)} tokens ÷ <span class="mono">${stepMs.toFixed(1)} ms</span>`;
     }
     const readLine = V.el("div", {}, read);
     read.insertBefore(readLine, pres);
@@ -384,16 +427,30 @@
       if (e.target.closest && e.target.closest("g[style]")) return; // presets handle their own clicks
       drag = true; svg.setPointerCapture(e.pointerId);
       [state.gb, state.tok] = toData(e);
-      setSlider(sGB, state.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, state.tok, (v) => `${(+v).toFixed(2)} 个`); draw();
+      setSlider(sGB, state.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, state.tok, fmtTok); draw();
     });
     svg.addEventListener("pointermove", (e) => {
       if (!drag) return;
       [state.gb, state.tok] = toData(e);
-      setSlider(sGB, state.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, state.tok, (v) => `${(+v).toFixed(2)} 个`); draw();
+      setSlider(sGB, state.gb, (v) => `${(+v).toFixed(1)} GB`); setSlider(sTok, state.tok, fmtTok); draw();
     });
     svg.addEventListener("pointerup", () => { drag = false; });
     svg.style.touchAction = "none";
     draw();
+    if (intro) {
+      V.onVisible(top, () => {
+        state.played = true;
+        V.tween(0, bw + 2, 820, (v) => barClipR.setAttribute("width", String(v)));
+      });
+      V.onVisible(svg, () => {
+        state.played = true;
+        const D = 1250;
+        V.tween(0, 1, D, (_, t) => {
+          revR.setAttribute("width", String(m.l + (W - m.l) * local(t * D, 0, 900)));
+          isoLbl.setAttribute("opacity", String(local(t * D, 750, 500)));
+        });
+      }, 0.35);
+    }
   });
 
   /* ---------------------------------------------------------------- fig-spec */
@@ -504,29 +561,33 @@
   });
 
   /* ---------------------------------------------------------------- fig-progress */
-  V.register("fig-progress", (body) => {
+  V.register("fig-progress", (body, state) => {
     const C = V.color, P = D.progress, base = P[0].tok;
     const W = widthOf(body, 960), narrow = W < 700;
-    const levers = [
-      "基线：vLLM，BF16 权重，MTP 投机（3 个草稿）",
-      "杠杆一 ＋ 杠杆二：6/8 比特权重 ＋ 树形投机",
-      "杠杆一：发现 1 推到预填充（FP8 预填充权重从原始权重直接生成）",
-      "杠杆二：紧凑输出头、重新训练的草稿模型",
-      "杠杆一（深浅不对称布局）＋ 杠杆三（按寿命分显存、主机内存层）"
+    // what each step added
+    const added = [
+      "Baseline: vLLM, BF16 weights, MTP speculation (3 drafts)",
+      "6/8-bit weights plus tree speculation: fewer bytes per step and more tokens per read",
+      "FP8 prefill weights made from the original weights",
+      "Compact output head and a draft retrained where verification restarts",
+      "Depth-asymmetric precision (shallow layers at 4 bits, deep layers kept higher) plus lifetime-based memory and a host tier"
     ];
+    const intro = !state.played;
     const max = 200;
     let m, rowH, svgH;
-    if (narrow) { m = { l: 0, r: 104, t: 8 }; rowH = 58; } else { m = { l: 340, r: 170, t: 8 }; rowH = 48; }
+    if (narrow) { m = { l: 0, r: 104, t: 8 }; rowH = 58; } else { m = { l: 384, r: 170, t: 8 }; rowH = 48; }
     svgH = m.t + P.length * rowH + 40;
-    const svg = V.canvas(body, W, svgH, "单路速度一步步加上去");
+    const svg = V.canvas(body, W, svgH, "Single-stream speed, step by step");
     const xs = V.scale(0, max, m.l, W - m.r);
     const gy0 = m.t, gy1 = m.t + P.length * rowH;
     for (let v = 0; v <= max; v += 50) {
       V.svg("line", { x1: xs(v), y1: gy0, x2: xs(v), y2: gy1, class: "grid" }, svg);
       V.text(svg, xs(v), gy1 + 16, String(v), { "font-size": 11, class: "muted", "text-anchor": "middle" });
     }
-    V.text(svg, (xs(0) + xs(max)) / 2, gy1 + 34, "单路速度（tok/s）", { "font-size": 12, class: "muted", "text-anchor": "middle" });
+    V.text(svg, (xs(0) + xs(max)) / 2, gy1 + 34, "Single-stream speed (tok/s)", { "font-size": 12, class: "muted", "text-anchor": "middle" });
     V.svg("line", { x1: xs(0), y1: gy0, x2: xs(0), y2: gy1, class: "axis" }, svg);
+    const defs = V.svg("defs", {}, svg);
+    const rows = [];
     P.forEach((p, i) => {
       const y = m.t + i * rowH;
       const by = narrow ? y + 24 : y + (rowH - 18) / 2, bh = 18;
@@ -534,20 +595,35 @@
       else V.text(svg, m.l - 12, by + 13, p.name, { "font-size": 12.5, "text-anchor": "end" });
       const col = i === 0 ? C.base : C.ours;
       const op = i === 0 ? 1 : [0, 0.5, 0.65, 0.8, 1][i];
-      const r = V.hbar(svg, xs(0), by, xs(p.tok) - xs(0), bh, col, 4, { "fill-opacity": op });
+      const cid = nid("fa-clip");
+      const clipR = V.svg("rect", { x: xs(0) - 1, y: by - 1, width: intro ? 0 : xs(p.tok) - xs(0) + 2, height: bh + 2 }, V.svg("clipPath", { id: cid }, defs));
+      const r = V.hbar(V.svg("g", { "clip-path": `url(#${cid})` }, svg), xs(0), by, xs(p.tok) - xs(0), bh, col, 4, { "fill-opacity": op });
+      const after = V.svg("g", { opacity: intro ? 0 : 1 }, svg);   // whiskers and value label fade in once the bar is out
       let endX = xs(p.tok);
       if (p.ci) {
         const a = xs(p.ci[0] * base), b = xs(p.ci[1] * base), cy = by + bh / 2;
-        V.svg("line", { x1: a, y1: cy, x2: b, y2: cy, stroke: C.fg, "stroke-width": 1.2 }, svg);
-        V.svg("line", { x1: a, y1: cy - 5, x2: a, y2: cy + 5, stroke: C.fg, "stroke-width": 1.2 }, svg);
-        V.svg("line", { x1: b, y1: cy - 5, x2: b, y2: cy + 5, stroke: C.fg, "stroke-width": 1.2 }, svg);
+        V.svg("line", { x1: a, y1: cy, x2: b, y2: cy, stroke: C.fg, "stroke-width": 1.2 }, after);
+        V.svg("line", { x1: a, y1: cy - 5, x2: a, y2: cy + 5, stroke: C.fg, "stroke-width": 1.2 }, after);
+        V.svg("line", { x1: b, y1: cy - 5, x2: b, y2: cy + 5, stroke: C.fg, "stroke-width": 1.2 }, after);
         endX = Math.max(endX, b);
       }
       const lbl = narrow ? `${V.fmt(p.tok, 1)} · ${V.fmt(p.gain, 2)}×` : `${V.fmt(p.tok, 1)} tok/s · ${V.fmt(p.gain, 2)}×`;
-      V.text(svg, endX + 8, by + 13, lbl, { "font-size": 12, class: "mono", "font-weight": i === P.length - 1 ? 600 : 400 });
+      V.text(after, endX + 8, by + 13, lbl, { "font-size": 12, class: "mono", "font-weight": i === P.length - 1 ? 600 : 400 });
+      rows.push([clipR, xs(p.tok) - xs(0) + 2, after]);
       const hit = V.svg("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, svg);
-      V.hover(hit, `<b>${p.name}</b><br><span class="mono">${V.fmt(p.tok, 2)} tok/s</span> · 相对生产部署 <span class="mono">${V.fmt(p.gain, 4)}×</span>${p.ci ? `<br><span class="k">95% 置信区间</span> <span class="mono">${p.ci[0].toFixed(2)}–${p.ci[1].toFixed(2)}×</span>` : ""}<br><span class="k">${levers[i]}</span>`,
+      V.hover(hit, `<b>${p.name}</b><br><span class="mono">${V.fmt(p.tok, 2)} tok/s</span> · vs. production <span class="mono">${V.fmt(p.gain, 4)}×</span>${p.ci ? `<br><span class="k">95% CI</span> <span class="mono">${p.ci[0].toFixed(2)}–${p.ci[1].toFixed(2)}×</span>` : ""}<br><span class="k">${added[i]}</span>`,
         () => r.setAttribute("stroke", C.fg), () => r.removeAttribute("stroke"));
     });
+    if (intro) V.onVisible(svg, () => {
+      state.played = true;
+      const STAG = 150, DUR = 720, FADE = 320, D = STAG * (rows.length - 1) + DUR + FADE;
+      V.tween(0, 1, D, (_, t) => {
+        const T = t * D;
+        rows.forEach(([clipR, full, after], i) => {
+          clipR.setAttribute("width", String(full * local(T, i * STAG, DUR)));
+          after.setAttribute("opacity", String(local(T, i * STAG + DUR - 120, FADE)));
+        });
+      });
+    }, 0.35);
   });
 })();

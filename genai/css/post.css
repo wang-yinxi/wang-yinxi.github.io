@@ -200,3 +200,13 @@ table.data th.n { text-align: right; }
   .slider input[type=range] { width: 140px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* English typography: Latin text reads best a little larger and tighter than CJK */
+html[lang="en"] body { font-size: 19px; line-height: 1.62; }
+html[lang="en"] .post-head h1 { letter-spacing: 0; }
+html[lang="en"] .finding .claim { line-height: 1.4; }
+html[lang="en"] .finding p { font-size: 17.5px; line-height: 1.55; }
+html[lang="en"] article li { margin: .35em 0; }
+@media (max-width: 960px) { html[lang="en"] body { font-size: 17.5px; } }
+
+.formula { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; }

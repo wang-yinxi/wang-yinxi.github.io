@@ -1,236 +1,194 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>单卡上能把 PEAR 推多快 · Yinxi Wang</title>
-<meta name="description" content="服务一个推理型机器人智能体：从模型结构出发，找到加速的三个杠杆、五个发现，以及单卡的尽头。">
+<title>How Many Bits Does Each Layer Need? · Yinxi Wang</title>
+<meta name="description" content="Making a reasoning robot agent 3.2× faster on one GPU: an exploration that ends with an old idea from training RNNs, backpropagation through time, choosing the bits.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <link rel="stylesheet" href="css/post.css">
 </head>
 <body>
 <header class="site-header">
   <a class="wordmark" href="../">Yinxi Wang</a>
   <nav class="site-nav">
-    <a href="../">主页</a>
-    <button class="theme-toggle" type="button" aria-label="切换深浅色">深 / 浅</button>
+    <a href="../">Home</a>
+    <button class="theme-toggle" type="button" aria-label="Toggle dark mode">Dark / Light</button>
   </nav>
 </header>
 
 <div class="post-head">
-  <h1>单卡上能把 PEAR 推多快？</h1>
-  <p class="dek">服务一个推理型机器人智能体：从模型结构出发，找到加速的三个杠杆、五个发现，以及单卡的尽头。</p>
-  <div class="byline">王印熹 Yinxi Wang</div>
-  <div class="date">2026 年 12 月</div>
+  <h1>How Many Bits Does Each Layer Need?</h1>
+  <p class="dek">Making a reasoning robot agent 3.2× faster on one GPU, and how the answer turned out to be an old idea from training RNNs: backpropagation through time.</p>
+  <div class="byline">Yinxi Wang</div>
+  <div class="date">December 2026</div>
 </div>
 
 <div class="hero">
-  <canvas aria-label="64 层权重的比特分配示意：每一列是一层，上半是混合层，下半是 MLP"></canvas>
+  <canvas aria-label="Bit allocation across the 64 layers: one column per layer, mixer weights on top and MLP weights below"></canvas>
   <div class="hero-controls"></div>
-  <div class="hero-caption">64 层权重从"一堆数"落定成 4、6、8 比特。这是沿轨迹求导算出的真实分配，悬停可看每一层。</div>
+  <div class="hero-caption">Sixty-four layers of weights settle from noise into 4, 6 and 8 bits. This is the allocation that backpropagation through time chose; hover to inspect a layer.</div>
 </div>
 
 <main class="layout">
-<nav class="toc" aria-label="目录"><ol></ol></nav>
+<nav class="toc" aria-label="Contents"><ol></ol></nav>
 <article>
 
-<h2 id="s-why" data-toc="起因">起因</h2>
-<p>我们用 PEAR 在 LIBERO 上跑机器人任务。PEAR 是一个用强化学习训练出来、会直接操作机器人的推理模型：每一轮先想很久，再写几行机器人代码，执行完看一眼摄像头，接着想。一个任务的中位时长是十分钟，其中 <span class="num">98%</span> 的时间是模型在生成，生成的内容里 <span class="num">96%</span> 是推理文字。机器人大部分时间都停在原地等。</p>
-<p>所以我们想知道：<strong>不改变模型的行为，一张卡上能把它推多快？</strong></p>
+<h2 id="s-wait" data-toc="The robot is waiting">The robot is waiting</h2>
+<p>We run PEAR on LIBERO robot tasks. PEAR is a reasoning model trained with reinforcement learning to operate robots directly: each turn it thinks at length, writes a few lines of robot code, looks at the camera once the code has run, and thinks again. A median task takes ten minutes. For <span class="num">98%</span> of that time the model is generating, and <span class="num">96%</span> of what it generates is reasoning. Most of the time, the robot is standing still.</p>
 
 <figure class="fig" id="fig-episode"><div class="fig-body"></div>
-<figcaption><b>图 1</b>ReAct 机器人智能体的一轮：推理、动作、观察。点"下一轮"看历史怎么一轮轮变长；下方时间条是一个任务的时间分配。</figcaption></figure>
+<figcaption><b>Figure 1</b>One turn of a ReAct robot agent: reason, act, observe. Click "Next turn" to watch the history grow; the bar below splits the time of one task.</figcaption></figure>
 
-<p>这个问题最后带出了五个我们事先没想到的发现。它们解释了能快多少、为什么只能快这么多，也解释了怎样才算"没改变模型的行为"。我们没有一上来就试各种加速手段，而是先做两件事：看清这个模型推理时在做什么，再算清楚时间到底花在哪。</p>
+<p>So we asked a simple question: <strong>without changing what the model does, how fast can one GPU make it go?</strong> This page follows the exploration that question set off, step by step, from a first naive attempt to the idea that ended up deciding how many bits every layer gets.</p>
 
-<h2 id="s-model" data-toc="先看清模型">先看清模型</h2>
-<p>PEAR 用的是 Qwen3.8-27B。它不是普通的 Transformer：64 层里，每 4 层只有 1 层是标准注意力，另外 3 层是线性注意力（Gated DeltaNet）。这两种层记东西的方式完全不同。</p>
-<ul>
-<li><strong>线性注意力层（48 层）</strong>不存历史，只维护一块固定大小的"记忆"，每读一个 token 就把它整体改写一遍，再带到下一个 token。</li>
-<li><strong>标准注意力层（16 层）</strong>把每个 token 的 KV 原样存下来，每个 token <span class="num">64 KB</span>，一直存到任务结束。</li>
-</ul>
-<p>另外还有三样东西：把摄像头画面变成 token 的视觉编码器；一个约 25 万词的输出头，本身就有 <span class="num">2.5 GB</span>；以及投机解码用的草稿模型，只有 5 层，一次并行猜一整块 token。</p>
+<h2 id="s-time" data-toc="Where the time goes">Where the time goes</h2>
+<p>PEAR is built on Qwen3.8-27B, a hybrid model. Of its 64 layers, only one in every four is full attention, which stores every token's keys and values (64 KB per token) for the whole task. The other three are linear attention (Gated DeltaNet): instead of storing history, each keeps a fixed-size <em>memory</em> that it rewrites at every token and carries forward. Two very different ways of remembering, side by side.</p>
 
 <figure class="fig wide" id="fig-arch"><div class="fig-body"></div>
-<figcaption><b>图 2</b>Qwen3.8-27B 的 64 层：每 4 层里 3 层线性注意力（琥珀色）、1 层标准注意力（紫色）。悬停任意一层，看它推理时带着什么状态、各有多大。</figcaption></figure>
+<figcaption><b>Figure 2</b>The 64 layers: in every four, three linear-attention layers (amber) and one full-attention layer (violet). Hover a layer to see what state it carries and how large it is.</figcaption></figure>
 
-<p>用起来，它是一个 ReAct 智能体，几十轮下来历史会超过 20 万 token，而且新追加的内容里，约 <span class="num">97%</span> 是模型自己上一轮写的推理。部署时一张卡只服务一个会话，所以是单路生成。</p>
+<p>With one session per GPU, generation is single-stream, and single-stream decoding has a peculiar cost structure: to produce each step, the GPU has to stream the entire model's weights out of memory, while its arithmetic units sit mostly idle.</p>
 
-<h2 id="s-time" data-toc="时间花在哪">时间花在哪</h2>
-<p>单路生成时，每生成一步，都要把整个模型的权重从显存里读一遍。生产部署（vLLM 加 MTP 投机）一步要 <span class="num">46.9 ms</span>，确认 <span class="num">2.72</span> 个 token。拆开看，<strong>读权重占了 40.3 ms，约 86%</strong>：每步要读 61.4 GB，其中那个 2.5 GB 的输出头被读了 4 遍。读 KV 和更新"记忆"只占几毫秒。单路解码几乎就是在搬权重，算力基本闲着。</p>
-<p>能不能让 MTP 多猜几个？它三个草稿位置被接受的概率分别是 76%、55%、41%，就算全部接受，也只能快 1.47 倍。PEAR 官方部署还提供了另一种配置：SGLang 引擎加上官方的块扩散草稿模型。权重不动的话，它每步能确认 3.62 个 token，可整体只快 1.10 倍，统计上不显著，因为每一步还是在搬 51 GB 权重。</p>
-<p>所以每个 token 的耗时可以写成一个很简单的式子：</p>
-<div class="formula">每个 token 的时间 ≈ <span class="frac"><span>每步要读的字节 ÷ 显存带宽 ＋ 其余开销</span><span>每步确认的 token 数</span></span> ＋ 每轮重新读历史的时间</div>
+<figure class="fig wide" id="fig-bytes"><div class="fig-body"></div>
+<figcaption><b>Figure 3</b>Every decoding step moves the whole model from GPU memory to the compute units. In production that is 61.4 GB per step, about 86% of the step's 46.9 ms; the compute that follows is small by comparison.</figcaption></figure>
+
+<p>So the time per token reduces to a short formula: the bytes read per step divided by bandwidth, divided by how many tokens each step confirms, plus the time to re-read the history each turn.</p>
+<div class="formula"><span>time per token ≈</span><span class="frac"><span>bytes per step ÷ bandwidth + overhead</span><span>tokens confirmed per step</span></span><span>+ history re-reads</span></div>
 
 <figure class="fig wide" id="fig-latency"><div class="fig-body"></div>
-<figcaption><b>图 3</b>上：生产部署一步解码的时间构成。下：拖动滑块改变"每步读多少字节""每步确认几个 token"，看解码速度怎么变；三个圆点是生产部署、官方块扩散配置和我们的系统（按每步读取字节 ÷ 实测带宽 1.525 TB/s 估算，其余计为开销）。</figcaption></figure>
+<figcaption><b>Figure 4</b>The formula as a plane. Drag the sliders to change how many bytes each step reads and how many tokens it confirms; the dots are production, the official block-diffusion setup and our final system.</figcaption></figure>
 
-<p>能动的只有三个杠杆：<strong>少读、多确认、少重算</strong>。每个杠杆都会碰到上面的一种状态，后面的发现就从这里来。</p>
+<p>Confirming more tokens per step (speculative decoding) and re-reading less history (caching) both help, and we use both, but on their own they barely move the needle: PEAR's official block-diffusion draft confirms 3.62 tokens per step instead of 2.72 and still makes whole requests only 1.10× faster, because every step still moves 51 GB. The bytes come first. <strong>This story is about reading fewer bytes: quantizing the weights.</strong></p>
 
-<h2 id="s-lever1" data-toc="杠杆一：少读">杠杆一：少读，把权重压小</h2>
-<h3>一个反常现象</h3>
-<p>先试最直接的：</p>
-<table class="data">
-<thead><tr><th>量化方式</th><th>结果</th><th></th></tr></thead>
-<tbody>
-<tr><td>全部压到 8 比特（51 GB → 28 GB）</td><td>误差很小（KL 0.0004）</td><td><span class="pill pass">过</span></td></tr>
-<tr><td>MLP 再压到 6 比特</td><td>又快 1.26 倍，误差可接受</td><td><span class="pill pass">过</span></td></tr>
-<tr><td>再压到 4 比特</td><td>下一个词和原模型一致的比例 96.95%，低于 97%</td><td><span class="pill fail">不过</span></td></tr>
-<tr><td>3 比特以下</td><td>KL 0.035–0.198</td><td><span class="pill fail">不过</span></td></tr>
-</tbody></table>
-<aside class="sidenote">KL 指压缩后模型和原模型在"下一个词"上的分布差距，越小越好。我们事先锁定的门限是：KL ≤ 0.01、最可能的下一个词一致率 ≥ 97%；在 20 万 token 以上的长历史上更严格，KL ≤ 0.0085。</aside>
-<p>更奇怪的是一个反复出现的现象：<strong>短测试能过，长历史就挂。</strong>一个 15.9 GB 的 4 比特版本，在常规短测试上 KL 是 0.0056，过了门限；可到了 20 万 token 以上的真实机器人历史上，变成 0.0145，挂了。别的几个方向也是同样的模式。权重是同一份，为什么长度一变就出事？</p>
+<h2 id="s-bits" data-toc="Fewer bits">First try: fewer bits everywhere</h2>
+<p>The obvious move is to store every weight with fewer bits. Eight bits halves the bytes with almost no error, and six-bit MLPs buy another 1.26×. Four bits is where it gets interesting.</p>
 
-<h3>误差住在"记忆"里</h3>
-<p>我们怀疑是那块记忆：线性注意力每一步都把输出写进记忆，压缩带来的一点误差会一路被带下去。为了验证，我们固定用同一个压缩模型去读 4 段 20 万 token 的真实历史，只换它从前面带进来的东西：由原模型算出的"原版"，或者由压缩模型自己算出的"压缩版"。</p>
+<figure class="fig wide" id="fig-quantize"><div class="fig-body"></div>
+<figcaption><b>Figure 5</b>Fewer bits per weight, fewer bytes per step. Step through the precisions. At four bits something odd happens: the short tests pass and the long robot histories fail.</figcaption></figure>
+<aside class="sidenote">KL measures how far the compressed model's next-token distribution is from the original's; smaller is better. We fixed the gates in advance: KL ≤ 0.01 and top-1 agreement ≥ 97%, and on histories longer than 200,000 tokens a stricter KL ≤ 0.0085.</aside>
+
+<p>A 15.9 GB four-bit version scored KL 0.0056 on the usual short tests, comfortably inside the gate. On real robot histories longer than 200,000 tokens it scored 0.0145 and failed. The weights are the same in both cases. <strong>Why would the length of the history matter?</strong></p>
+
+<h2 id="s-memory" data-toc="The error rolls">The error rolls through the memory</h2>
+<p>The architecture suggests an answer. A linear-attention layer writes its output into its memory at every token, and the next token reads that memory. An error introduced by compression is therefore not spent at the step where it happens: it is written down, carried forward, and compounded. On a short input there is no time for it to grow; on a 200,000-token history there is.</p>
+
+<figure class="fig wide" id="fig-roll"><div class="fig-body"></div>
+<figcaption><b>Figure 6</b>The hypothesis. A compressed layer writes a slightly wrong memory; every later token inherits it and adds its own. Attention's stored keys and values, by contrast, are each written once and never rewritten.</figcaption></figure>
+
+<p>To test it, we fixed one compressed model and let it read four real 200,000-token histories, changing only what it inherited from earlier: the memory and the KV computed by the original model, or the ones computed by the compressed model itself.</p>
 
 <figure class="fig" id="fig-swap"><div class="fig-body"></div>
-<figcaption><b>图 4</b>交换实验。切换"带进来的记忆"和"带进来的 KV"各自的来源，看误差怎么变。</figcaption></figure>
+<figcaption><b>Figure 7</b>The swap experiment. Switch where the inherited memory and the inherited KV come from, and watch the error change.</figcaption></figure>
 
-<p>多出来的误差，<strong>93% 是记忆带进来的</strong>，KV 只占 7%。而且误差集中在深层：只把 12 个深层的记忆恢复成原版，就能找回 87%；同样多给一些比特，加在第 40–47 层比加在第 0–7 层能多减少 32 倍的误差。我们还试过每轮开头把记忆刷新一次，没用：误差在一轮之内就长起来了。</p>
+<p>The answer is lopsided: <strong>93% of the extra error comes in with the memory</strong>, and only 7% with the KV. It also sits deep in the network: restoring the memory of just twelve deep layers recovers 87% of it, and the same few extra bits remove 32 times more error in layers 40–47 than in layers 0–7. Refreshing the memory at the start of every turn does not help either, because the error grows within a single turn.</p>
 
-<div class="finding"><div class="tag">发现 1</div>
-<div class="claim">混合模型的量化误差是"滚"出来的。</div>
-<p>它不是停在某一步的静态误差，而是被写进递归记忆、一步步累积起来的，主要累积在深层。短输入的测试根本看不见它。</p></div>
+<div class="finding"><div class="tag">Finding 1</div>
+<div class="claim">Quantization error in a hybrid model rolls up over time.</div>
+<p>It is written into the recurrent memory and accumulates step after step, mostly in the deep layers. Short tests cannot see it.</p></div>
 
-<h3>只看一步，看不准</h3>
-<p>直接修记忆不划算：替换 11 个关键矩阵只找回所需改进的 45%，修上游的 11 个投影只找回 23%，推理时还要额外付代价。所以我们换了思路：在压缩的时候就把比特分配对。可是怎么判断一层能不能压？</p>
-<p>我们让每组 4 层被压缩后，自己往前滚 256 步。96 个"层组 × 精度"组合，误差全部被放大，而且放大得很一致，都是 6 到 7 倍。只看第一步的误差来排序，也靠不住：</p>
-
-<aside class="sidenote">这些数在 FP32 激活下测得。BF16 下，浅层会出现一层舍入"底噪"：上游改一个最低位，结果要么毫无影响，要么就是一整份底噪。底噪对同一组层的各种精度都一样，所以不影响分配结果。</aside>
-<figure class="fig" id="fig-horizon"><div class="fig-body"></div>
-<figcaption><b>图 5</b>只看前 H 步的误差来给各层排序，和看满 256 步的排序有多一致（6 比特）。拖动 H。右侧是滚动 256 步后误差放大的倍数。</figcaption></figure>
-
-
-<div class="finding"><div class="tag">发现 2</div>
-<div class="claim">一层能不能压，是它"轨迹"的性质，不是它"权重"的性质。</div>
-<p>常用的基于权重统计的敏感度指标完全失灵（和真实误差的相关性只有 −0.07）；只看一步，排序也不准；要看它把误差写进记忆、滚上几十上百步之后的表现，排序才稳定。</p></div>
-
-<p>回头看，这其实是深度学习里的老问题，换了个地方出现：</p>
-<ul>
-<li>只看一步的敏感度，相当于训练 RNN 时<strong>把反向传播截断到 1 步</strong>，截得太短，梯度就有偏差；</li>
-<li>用"干净的前驱"测误差，相当于 <strong>teacher forcing</strong>；让压缩单元自己写记忆，相当于推理时模型吃自己的输出。6–7 倍的放大，就是量化版的曝光偏差，只不过这里"曝光"的不是 token，而是记忆；</li>
-<li>基于权重统计的敏感度，相当于在优化一个<strong>局部的代理目标</strong>，而不是真正关心的输出。</li>
-</ul>
-<p>于是我们按"滚完以后的误差"给目标模型解码用的权重分配比特，叫 TASA：64 层每 4 层一组，每组的 MLP 和混合层各算一个单元，共 32 个单元，每个单元试 4、6、8 比特，在总字节固定的约束下选出总误差最小的组合。在同样 18.76 GB 的预算下，它的误差比常规的权重统计方法低 1.65 倍，在设计时没见过的任务上也低 1.57 倍。</p>
-
-<h3>为什么不直接求导？</h3>
-<p>TASA 有一个笨的地方：96 个组合，每个都要单独压一次、单独滚 256 步。这其实就是<strong>有限差分</strong>，一个一个地扰动参数，看输出怎么变。深度学习早就不这么做了：反向传播一次，就能算出所有参数对 loss 的影响，成本和参数有多少无关。</p>
-<p>既然"只看一步"就是截断到 1 步的反向传播，那就干脆像训练 RNN 一样做：固定生成出来的词，沿真实轨迹反向传播一次，用随机投影估出每一层、每种精度对最终误差的影响（轨迹 Fisher）。</p>
-<p><strong>真的可以。</strong>它和逐个真滚出来的误差，排序相关性在 0.98 以上。同一个背包，5 个预算里有 4 个得到和 TASA 一模一样的布局。更有意思的是，<mark>把求导截断到 1 步，就精确地得到"单步误差"那套布局；不截断，就得到 TASA 的布局</mark>。截断长度这一个旋钮，就决定了用哪种规则，类比在实验上直接成立。顺手拆开误差，82% 是"经由记忆传过来"的，和交换实验的 93% 用两种独立的方法，结论一致。</p>
-<p><strong>而且更快、更好。</strong>有限差分的成本随候选数量线性增长，反向传播不会。拿到同一套布局，TASA 要 119 GPU 分钟，求导只要 40 分钟；想细到每一层（128 个单元），TASA 得滚 4 倍那么多，求导还是 40 分钟。于是我们第一次能逐层分配精度：</p>
-
-<figure class="fig wide" id="fig-diff"><div class="fig-body"></div>
-<figcaption><b>图 6</b>左：拿到一套布局要花多少 GPU 分钟，随候选数量变化。拖动候选数量，看有限差分和求导何时交叉。右：同样字节下，每 4 层一组与逐层分配的误差（8 段真实长历史；没见过的 4 个任务见悬停）。</figcaption></figure>
-<aside class="sidenote">需要说明：省下的时间有一部分来自"把逐词滚动改成并行计算"，逐个扰动也能用这一招。在每 4 层一组的粗粒度下，这样优化过的逐个扰动只要 13 分钟，反而比求导快；到逐层时两者差不多。求导真正的优势是成本不随候选数量增长。逐层的 480 分钟是按比例估算。</aside>
-
-<p>在预算更紧的 16.5 和 17.2 GB，逐层分配让误差又降了 8–10%（没见过的任务上 13%）；在部署用的 18.76 GB 下打平。文章开头的那片数字，就是这样分出来的。</p>
-
-<h3>同样的道理，推到预填充</h3>
-<p>每一轮开头的预填充，是在为后面整轮生成写"记忆"，这里写错了，后面全跟着错。另外，预填充一次处理几千个 token，瓶颈在算力而不是读权重，和解码正好相反。所以预填充单独用一套 FP8 权重，而且必须从原始权重直接生成：</p>
-
-<figure class="fig" id="fig-prefill"><div class="fig-body"></div>
-<figcaption><b>图 7</b>预填充 FP8 权重的两种来源。"复印件的复印件"带来的误差，会被记忆继续放大。</figcaption></figure>
-
-<h2 id="s-lever2" data-toc="杠杆二：多确认">杠杆二：多确认，一次读权重确认更多 token</h2>
-<p>MTP 最多只能快 1.47 倍。更好的投机方式已经有了：PEAR 官方配的块扩散草稿模型（DFlash2）加上树形验证（DDTree）。草稿一次并行给出一棵候选树，目标模型读一次权重，就把整棵树验证完。但前面说过，光换上它只快 1.10 倍：只有等杠杆一把权重压下来以后，它才真正起作用。延迟公式里，"字节"和"确认数"是相乘的关系。</p>
-<aside class="sidenote">块扩散草稿（DFlash）和树形验证（DDTree）都是已有方法。我们在其上做的是：按单路成本选树宽；在 PEAR 自己的多模态推理轨迹上，按真实的重启位置加权训练草稿；把草稿和输出头压小。</aside>
-<ul>
-<li><strong>树多宽合适？</strong>16 个候选平均确认 4.19 个 token，32 个确认 4.64 个；但单路时验证 32 个的那一步要贵 16%，算下来净亏，所以选 16。</li>
-<li><strong>草稿模型为什么可以狠压？</strong>投机解码里，草稿猜错了会被目标模型拒掉，永远进不了输出。压缩草稿的唯一代价是接受率下降。所以它从 3.85 GB 压到 1.30 GB。</li>
-<li><strong>怎么训练草稿？</strong>专门在"验证真正卡住的位置"上加权训练，确认数提高 4.2%；按常规方式训练，反而下降 3.7%。</li>
-<li><strong>25 万词的输出头？</strong>全部压到 4 比特，再把 2,560 个最常用的词保留 BF16，耗时从 1.73 ms 降到 0.55 ms。</li>
-</ul>
-<p>还有一个有意思的观察：新追加的输入里 97% 是模型自己写过的推理，照理说从历史里检索草稿会很准，可实测只多确认 0.1%。<strong>模型一直在重读自己的旧想法，却几乎从不照抄它们。</strong></p>
-
-<figure class="fig wide" id="fig-spec"><div class="fig-body"></div>
-<figcaption><b>图 8</b>一步解码的账：生产部署与我们。左：读一次权重验证一棵 16 个候选的树（实线为被接受的路径，示意）。右：每步读的权重、每步耗时、每步确认的 token 数。</figcaption></figure>
-
-<h2 id="s-lever3" data-toc="杠杆三：少重算">杠杆三：少重算，别让历史反复重读</h2>
-<p>每一轮都要把新追加的历史读进去。上一轮的缓存还在，就只需要读新增的部分；不在的话，就得把几十万 token 从头算一遍。混合模型的缓存比普通模型麻烦：除了 KV，还得保存那块"记忆"在前缀末端的快照，因为记忆没法从 token 倒推出来。</p>
-
-<h3>第二个反常：记忆在"总结"历史，旧 KV 却丢不得</h3>
-<p>历史的 KV 每轮都要重读，能不能省？最自然的想法是：线性注意力的记忆已经在"总结"历史了，旧的 KV 应该可以丢一部分。结果完全相反。</p>
+<h2 id="s-history" data-toc="Memory vs history">Could the memory stand in for the history?</h2>
+<p>If the memory is where the trouble is, it is also tempting to lean on it. The memory is supposed to summarize the history; perhaps we no longer need to keep and re-read all of the old keys and values. That would save bytes on the other side of the formula.</p>
 
 <figure class="fig" id="fig-memory"><div class="fig-body"></div>
-<figcaption><b>图 9</b>上：保留多少旧推理的 KV（拖动），误差怎么变；就算把记忆快照恢复得一模一样，丢掉旧 KV 还是不行。下：线性注意力的记忆能记多久（示意，依据实测：2,048 个 token 之后大多数头几乎忘光，每层只有十几个"慢头"还留着一些）。</figcaption></figure>
+<figcaption><b>Figure 8</b>Top: keep less of the old reasoning's KV (drag) and watch the error; even with the memory restored exactly, dropping old KV fails. Bottom: how long linear attention's memory actually remembers (schematic, from measurements: after 2,048 tokens most heads have forgotten nearly everything; a dozen or so slow heads per layer keep a little).</figcaption></figure>
 
-<div class="finding"><div class="tag">发现 3</div>
-<div class="claim">混合模型的两种记忆分工很明确。</div>
-<p>线性注意力的记忆是"工作记忆"，只管最近两千个 token；远处的一切，都只能靠那 16 层注意力的 KV 去找回。所以旧 KV 一个也丢不得。</p></div>
+<p>Keeping 30% of the old reasoning's KV multiplies the error eightfold, and restoring the memory perfectly does not save it. When we measured how long the memory remembers, the reason was plain: it is a short-term memory.</p>
 
-<h3>第三个反常：KV 少读了，反而更慢</h3>
-<p>丢不得，那把 KV 压成低精度呢？精度上完全没问题（FP8 KV 的 KL 只有 0.0009），可速度不对：FP8 KV 少读了 27% 的字节，执行的指令却多了 63%，整体反而更慢；4 比特 KV 读取慢将近一倍；用 FP4 tensor core 直接算注意力，只有 4 层能保住精度，整体只快 1.2%。</p>
-<p>读的字节少了却更慢，说明注意力的瓶颈已经不在"读"了。原因在结构上：</p>
+<div class="finding"><div class="tag">Finding 2</div>
+<div class="claim">The two memories of a hybrid model divide the work sharply.</div>
+<p>Linear attention's memory covers roughly the last two thousand tokens. Everything further back lives only in the KV of the sixteen attention layers.</p></div>
 
-<figure class="fig wide" id="fig-kvpage"><div class="fig-body"></div>
-<figcaption><b>图 10</b>左：树里的 16 个候选 × 每个 KV 头对应的 6 个查询头，96 个查询共享同一个 KV 页（悬停一个候选看它的查询）。中：FP8 KV 的字节与指令。右：就算给一个知道真实答案的 oracle，也只能安全跳过 24–31% 的页，而有意义的加速需要 55–75%。</figcaption></figure>
+<p>Storing the KV in fewer bits fails for a different reason. With tree-shaped speculation, sixteen candidate tokens times six query heads, 96 queries in all, read every KV page together, so attention is limited by arithmetic, not by reading: FP8 KV reads 27% fewer bytes but executes 63% more instructions, and comes out slower. So we leave the KV alone, in full precision and resident in memory, and turn back to the weights that write the memory. The short-term memory is exactly where compression errors compound.</p>
 
-<div class="finding"><div class="tag">发现 4</div>
-<div class="claim">树形投机把注意力从"读受限"变成了"算受限"。</div>
-<p>96 个查询共享每一个 KV 页，所以压缩 KV 省下的读抵不过解压多出来的算，跳页也几乎跳不掉。为单查询设计的 KV 优化，在这里不再成立。</p></div>
+<h2 id="s-which" data-toc="Which layers?">Which layers can take fewer bits?</h2>
+<p>Repairing the memory after the fact does not pay off (fixing eleven key matrices recovers only 45% of the needed improvement), so the better move is to choose the bits well in the first place: spend them where errors compound, save them where they do not. The usual way to choose is to score each layer's sensitivity, either from statistics of its weights or from the error it causes at a single step, with everything upstream kept clean.</p>
+<p>But a layer in a hybrid model does not make one error and stop; it writes that error into the memory and lives with it. So we measured each candidate both ways.</p>
 
-<h3>那就让 KV 一直待在显存里</h3>
-<p>所以 KV 保持 BF16，不丢也不压，要做的是让它一直待在显存里。显存按"能活多久"来分：释放重复的 2.54 GB 词表；草稿的缓存按它的窗口单独定大小；图像缓冲拷到 CPU 后立刻释放（3.8 GiB）。相邻帧画面很像，我们也试过缓存视觉编码，但视觉编码器是全局注意力，像素完全相同的 patch 输出也不同，不行。</p>
+<figure class="fig wide" id="fig-tf"><div class="fig-body"></div>
+<figcaption><b>Figure 9</b>Two ways to score a compressed layer. Top: the clean predecessor is restored before every step, so each error is measured in isolation. Bottom: the layer writes its own memory and carries its errors forward, as it would in deployment.</figcaption></figure>
 
-<figure class="fig" id="fig-capacity"><div class="fig-body"></div>
-<figcaption><b>图 11</b>显存里能装下的 KV 位置数，一步步腾出来。虚线是一个完整的 26.2 万 token 上下文。</figcaption></figure>
+<p>Across all 96 combinations of four-layer group and precision, rolling forward amplified the error, and uniformly: six to seven times. Worse for the usual methods, the one-step score ranks layers poorly, and weight statistics do not rank them at all.</p>
 
-<aside class="sidenote">这一组数来自 3 个会话同时回访的实验，其余速度数字都是单会话。SGLang HiCache、HiState 等已有分级缓存；PEAR 里草稿区和目标 KV 的回收位置不同，所以必须按递归状态的槽位来存取。</aside>
-<p>单会话时一个任务本来就放得下，这些空间在历史被挤出显存时才派上用场。真被挤出去时，就转到主机内存，存的时候以记忆快照为单位，把 KV、记忆和草稿窗口一起存、一起取。在 3 个会话轮流回访的实验里，这让总耗时从 436.6 秒降到 176.3 秒，首 token 的中位等待从 76.7 秒降到 2.9 秒。</p>
+<aside class="sidenote">These numbers use FP32 activations. With BF16 activations the shallow layers show a rounding "floor": change one low-order bit upstream and the result is either no effect or the full floor. The floor is the same for every precision of a group, so it does not change the allocation.</aside>
+<figure class="fig" id="fig-horizon"><div class="fig-body"></div>
+<figcaption><b>Figure 10</b>How closely a ranking built from only the first H steps agrees with the ranking after all 256 steps (6-bit). Drag H. Right: how much the error is amplified after rolling 256 steps.</figcaption></figure>
 
+<div class="finding"><div class="tag">Finding 3</div>
+<div class="claim">Whether a layer can be compressed is a property of its trajectory, not of its weights.</div>
+<p>Weight statistics correlate with the true error at −0.07. One step is unreliable. Only after a layer has rolled its error forward through the memory for tens to hundreds of steps does the ranking settle.</p></div>
 
-<h2 id="s-together" data-toc="合起来">合起来</h2>
+<p>In hindsight this is an old problem from deep learning in a new place. Scoring with a clean predecessor is <strong>teacher forcing</strong>; letting the layer consume its own memory is <strong>free running</strong>, and the 6–7× gap between them is exposure bias, carried by the memory instead of by tokens. The one-step score is <strong>backpropagation through time truncated to a single step</strong>. Weight statistics are a <strong>local surrogate</strong> for the loss we actually care about.</p>
+
+<h2 id="s-tasa" data-toc="TASA">Roll out every candidate</h2>
+<p>The fix follows directly: score each candidate by the error it causes after rolling forward, then pick the cheapest combination that fits the byte budget. We call this TASA. The 64 layers form 16 groups of four; each group's MLP and its mixer are separate units, 32 in all, and each unit can take 4, 6 or 8 bits.</p>
+
+<figure class="fig wide" id="fig-tasa"><div class="fig-body"></div>
+<figcaption><b>Figure 11</b>TASA, one candidate at a time: compress a unit, roll it 256 steps, record the error; repeat for all 96 candidates; then a knapsack picks the combination with the least total error under the byte budget.</figcaption></figure>
+
+<p>At the same 18.76 GB, TASA's layout has 1.65× less error than the weight-statistics layout, and 1.57× less on four tasks it never saw during design. It also matched the layout we had previously tuned by hand. The same logic reaches prefill, the bulk pass that writes the memory at the start of every turn: its FP8 weights have to be made from the original weights, not from the already-compressed ones, or the copy of a copy gets compounded too.</p>
+
+<figure class="fig" id="fig-prefill"><div class="fig-body"></div>
+<figcaption><b>Figure 12</b>Two ways to make the FP8 prefill weights. Same compute; the copy of a copy has twice the error.</figcaption></figure>
+
+<h2 id="s-bptt" data-toc="Backpropagate">Why not just backpropagate?</h2>
+<p>TASA works, but it has a clumsy core: each of its 96 candidates is compressed and rolled forward on its own. That is <strong>finite differences</strong>, nudging one parameter at a time to see how the output moves. Deep learning abandoned this long ago for a reason: one backward pass gives the effect of every parameter at once, at a cost that does not depend on how many parameters there are.</p>
+<p>And we already knew which backward pass. If the one-step score is backpropagation through time truncated to one step, the rolled score should be backpropagation through time, untruncated. So we fixed the generated tokens, ran the model forward once along a real trajectory, swept backward once, and used random projections to read off how every layer at every precision moves the final error: a trajectory Fisher.</p>
+
+<figure class="fig wide" id="fig-bptt"><div class="fig-body"></div>
+<figcaption><b>Figure 13</b>One forward pass and one backward sweep along the real trajectory score every candidate at once. Turn the truncation knob: truncated to one step, the derivative picks exactly the single-step layout; untruncated, it picks exactly TASA's (16.5 GB budget shown).</figcaption></figure>
+
+<p><strong>It works, and the analogy holds literally.</strong> The derivative ranks candidates like the individually rolled runs, at a correlation above 0.98, and with the same knapsack it returns TASA's exact layout at four of five budgets. Truncated to one step, it returns the single-step rule's exact layout at all four budgets where that rule was frozen. One knob, the truncation length, moves the allocator between the two rules. Splitting the error along the way, 82% of it travels through the memory, matching the swap experiment by an independent method.</p>
+<p><strong>It is also faster, and that makes it better.</strong> Finite differences pay for every candidate; backpropagation pays once. Reaching TASA's layout cost 119 GPU-minutes by rolling out and 40 by differentiating, and refining the units from four-layer groups to single layers costs the derivative nothing extra.</p>
+
+<figure class="fig wide" id="fig-diff"><div class="fig-body"></div>
+<figcaption><b>Figure 14</b>Left: GPU-minutes to obtain one layout as the number of candidates grows; drag to see where finite differences and the derivative cross. Right: at equal bytes, the error of four-layer groups versus per-layer allocation (eight real long histories; hover for the four unseen tasks).</figcaption></figure>
+<aside class="sidenote">Part of the time saved comes from replacing token-by-token roll-outs with parallel computation, which one-at-a-time perturbation can also use: optimized that way, it takes 13 minutes at four-layer granularity, faster than the derivative, and is about even per layer. The derivative's real advantage is that its cost does not grow with the number of candidates.</aside>
+
+<p>With per-layer allocation, the error drops by another 8–10% at the tighter 16.5 and 17.2 GB budgets (13% on unseen tasks), and ties at the deployed 18.76 GB. The layouts themselves show what changed: the derivative spends bits on individual deep layers instead of whole groups of four.</p>
+
+<figure class="fig wide" id="fig-maps"><div class="fig-body"></div>
+<figcaption><b>Figure 15</b>The layouts, layer by layer: weight statistics, the single-step rule, TASA's four-layer groups, and the per-layer derivative. Same 16.5 GB budget for all four; the field at the top of the page is the same kind of per-layer layout, at 17.2 GB.</figcaption></figure>
+
+<div class="finding"><div class="tag">The method</div>
+<div class="claim">Let backpropagation through time choose the bits.</div>
+<p>Run the model forward along a real trajectory, sweep backward once, and allocate precision by how much each layer's quantization error moves the output after it has rolled through the memory. Truncate the sweep and you recover the conventional one-step rule.</p></div>
+
+<h2 id="s-total" data-toc="All together">What it adds up to</h2>
+<p>The quantized weights are the core of the final system. Around them sit two supporting pieces, each mentioned only briefly here: speculative decoding with a compressed, retrained draft model that lets each read of the weights confirm 4.5 tokens instead of 2.7 (a wrong draft guess is always rejected, so the draft can be compressed freely), and a cache that keeps the full-precision KV and the memory snapshots resident and moves them together when they must leave the GPU.</p>
 
 <figure class="fig wide" id="fig-progress"><div class="fig-body"></div>
-<figcaption><b>图 12</b>单路速度，一步步加上去（在没见过的请求上，与生产部署成对、交换 GPU 测得；误差线为 95% 置信区间）。悬停每一步看它对应哪个杠杆。</figcaption></figure>
+<figcaption><b>Figure 16</b>Single-stream speed, step by step (unseen requests, measured in pairs against production with GPUs swapped; whiskers are 95% confidence intervals). Hover a step for what it added.</figcaption></figure>
 
-<p>最终版单路速度是生产部署的 <strong>3.22 倍</strong>（95% 置信区间 2.80–3.67）；在另一组配对实验里，比不用投机的自回归快 <strong>10.5 倍</strong>。和原模型的 KL 是 0.0053，最可能的下一个词一致率 97.5%，都在门限内。</p>
+<p>The final system is <strong>3.22×</strong> faster than production per stream (95% confidence interval 2.80–3.67), and 10.5× faster than plain autoregressive decoding in a separate paired run. Its KL to the original model is 0.0053, with 97.5% top-1 agreement.</p>
 
-<h2 id="s-behavior" data-toc="行为还一样吗">快了，但它做的事还和原来一样吗</h2>
-<h3>第四个反常：误差差不多，成功率差很多</h3>
-<p>几个 KL 都在 0.0051 左右的部署，跑 200 个机器人任务，分别成功 144、135、129 个，最多差 15 个。它们在工具调用格式和上下文处理上也有差别，根因没有完全查清，但这已经说明 token 级误差担保不了机器人的成功率。为什么会这样？我们在同一段真实历史的同一个位置只换一个词，后面用同一个模型、同一组随机数继续生成：</p>
+<h2 id="s-robot" data-toc="Did the robot notice?">Did the robot notice?</h2>
+<p>All of this was judged by a token-level ruler: how far the next-token distribution moves. Several deployments built along the way had about the same KL, 0.0051, yet solved 144, 135 and 129 of 200 robot tasks. They also differed in tool-call format and context handling, and the root cause was never fully pinned down, but it was a warning. To see how a tiny difference can matter, we took one position in one real history, changed a single word, and continued both branches with the same model and the same random numbers.</p>
 
 <figure class="fig wide" id="fig-fork"><div class="fig-body"></div>
-<figcaption><b>图 13</b>左：一个词的分叉。拖动"截断长度"，看两支推理什么时候分开。右：误差差不多的几个部署与我们的系统，在 200 个配对 LIBERO 任务上的成功数。</figcaption></figure>
+<figcaption><b>Figure 17</b>Left: a one-word fork; drag the output cap to see when the two lines of reasoning part. Right: 200 paired LIBERO tasks solved by deployments with similar error and by our system.</figcaption></figure>
 
-<p>把这类分叉按概率加权，截到 1,024 个 token 时，每轮平均只多 88 个词，区间跨过零，看起来像没影响；放到 8,192，变成 +12,647 个词。用分叉前的局部不确定性去预测哪里会分叉，AUC 只有 0.41，不比瞎猜好。</p>
+<p>Weighted by probability, such forks add only 88 words per turn at a 1,024-token cap, statistically nothing, and 12,647 at 8,192. Local uncertainty before the fork predicts them no better than chance (AUC 0.41).</p>
 
-<div class="finding"><div class="tag">发现 5</div>
-<div class="claim">智能体有"蝴蝶效应"。</div>
-<p>一个几乎等概率的用词选择，能让后面的推理长度差出几千个 token。这种影响在短截断的测试里会被完全藏住，事先也预测不了。所以 token 级的误差指标再小，也不能代替让机器人真跑一遍。</p></div>
+<div class="finding"><div class="tag">Finding 4</div>
+<div class="claim">Agents have a butterfly effect.</div>
+<p>A choice between two nearly equally likely words can change the reasoning that follows by thousands of tokens, invisibly to short tests. No token-level metric replaces letting the robot run.</p></div>
 
-<p>所以最后我们让机器人真跑。在 200 个配对的 LIBERO 任务上，我们成功 143 个，生产部署是 145 个，差 −1.0 个百分点（区间 −6.7 到 +4.7，p = 0.86），<strong>成功率没有变化</strong>。</p>
+<p>So we let the robot run. On 200 paired LIBERO tasks, our system solved 143 and production 145: a difference of −1.0 percentage points (interval −6.7 to +4.7, p = 0.86). <strong>The robot did not notice.</strong></p>
 
-<h2 id="s-limits" data-toc="还能更快吗">还能更快吗</h2>
-<p>三个杠杆各自都到了头，而且每一处的尽头都能用前面的发现解释。</p>
-
-<figure class="fig wide" id="fig-walls"><div class="fig-body"></div>
-<figcaption><b>图 14</b>三个杠杆各自的尽头。悬停每一项看数据。</figcaption></figure>
-<aside class="sidenote">"首 token 清零 6.85 倍""解码再快 10 倍 6.92 倍"是在我们开发配对上的反事实推算，不是直接测量。</aside>
-
-<p>所以在这个模型结构上，单卡停在三倍多。再往上，就得改模型结构，或者换硬件。</p>
-
-<h2 id="s-end" data-toc="五个发现">五个发现</h2>
-<ol>
-<li><strong>混合模型的量化误差是"滚"出来的</strong>：沿递归记忆累积，主要在深层，短测试看不见。</li>
-<li><strong>一层能不能压，看的是它的轨迹，不是它的权重</strong>：要滚几十上百步才看得准。不用逐个去滚，像 BPTT 一样沿轨迹求一次导就能算出来；截断到一步，就退回单步规则；而且更快拿到布局，还能逐层分配。</li>
-<li><strong>两种记忆分工明确</strong>：线性注意力只记最近两千个 token，远处全靠注意力的 KV。</li>
-<li><strong>树形投机让注意力变成算受限</strong>：96 个查询共享每一页，压 KV、跳页都不划算。</li>
-<li><strong>智能体有蝴蝶效应</strong>：一个词能让推理长度差出几千个 token，必须在机器人上验证。</li>
-</ol>
-<p>其中发现 2 和发现 5，是同一个道理在两个层次上的体现。衡量"有没有改变模型"的尺子有好几级，每往上一级，离真正关心的目标就更近一步：</p>
+<h2 id="s-rulers" data-toc="The rulers">Four rulers</h2>
+<p>Looking back, the whole exploration was a climb up a ladder of rulers for "did we change the model?", each closer to what we actually care about.</p>
 
 <figure class="fig" id="fig-ladder"><div class="fig-body"></div>
-<figcaption><b>图 15</b>衡量"有没有改变模型"的四把尺子。点击每一级，看它能看到什么、看不到什么。</figcaption></figure>
+<figcaption><b>Figure 18</b>Four rulers for "did we change the model?". Click a rung to see what it can and cannot see.</figcaption></figure>
 
-<p>用的尺子离目标越远，越容易看错。这和深度学习从局部代理目标走向端到端训练、再到直接优化任务奖励，是同一个方向。</p>
-<p>这五个发现决定了我们的做法：精度按轨迹分配，并且沿轨迹求导来算；预填充从原始权重写起；KV 不丢不压，一直留在显存里；草稿放心压，换来每步多确认几个 token；最后用闭环实验确认行为没变。单卡因此做到了 3.2 倍，机器人照样能完成任务。同样是这五个发现，也解释了为什么再往上就得改模型或硬件。</p>
+<p>Weight statistics sit at the bottom and fail. The one-step error is teacher forcing. The trajectory error, computed by backpropagation through time, catches what the memory does to an error, but its tokens are fixed, so it cannot see a one-word fork; only the robot can. The further a ruler sits from the goal, the easier it is to be fooled by it, which is the same lesson deep learning learned on its way from local surrogates to end-to-end training and, finally, to optimizing the task reward itself.</p>
+<p>On this architecture a single GPU stops a little above three times faster: compressing below 18.76 GB pushes the deep layers' error past the gate, the draft cannot be made to guess much further ahead, and the 96 queries sharing every KV page leave nothing to skip. Going further will take a different model or different hardware. But the question we started with, how many bits each layer needs, has a clean answer: ask backpropagation through time.</p>
 
 <hr class="end-rule">
-<p class="colophon">实验在 RTX PRO 6000（96 GB）上进行，模型为 Qwen3.8-27B-PEAR，评测为 LIBERO。所有速度均为单会话、在没见过的请求上与生产部署成对交换 GPU 测得（主机内存层一项除外，见旁注）。前人工作：DFlash、DDTree（投机解码）；TQS-PTQ、STEPQuant（轨迹/递归相关的量化）；Disaggregated Quantization（预填充与解码分开表示）；SGLang HiCache、HiState（混合模型分级缓存）。</p>
+<p class="colophon">Experiments ran on an RTX PRO 6000 (96 GB) with Qwen3.8-27B-PEAR, evaluated on LIBERO. All speeds are single-session, measured on unseen requests in pairs against production with GPUs swapped. Prior work: DFlash and DDTree (speculative decoding); TQS-PTQ and STEPQuant (trajectory- and recurrence-aware quantization); Disaggregated Quantization (separate prefill and decode representations); SGLang HiCache and HiState (tiered caches for hybrid models).</p>
 
 </article>
 </main>
@@ -241,5 +199,7 @@
 <script src="js/fig-a.js"></script>
 <script src="js/fig-b.js"></script>
 <script src="js/fig-c.js"></script>
+<script src="js/fig-d.js"></script>
+<script src="js/fig-e.js"></script>
 </body>
 </html>

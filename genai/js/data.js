@@ -13,17 +13,17 @@ window.D = {
     production: { stepMs: 46.85, tokens: 2.72, readGB: 61.43, weightMs: 40.28, kvMs: 1.26, otherMs: 5.31 },
     microbench: { gdnMs48: 2.62, attnMsPerLayer69k: 0.264 },
     presets: [
-      { key: "prod", name: "生产部署（vLLM + MTP）", gb: 61.4, tokens: 2.72, overheadMs: 6.6 },
-      { key: "dflash", name: "SGLang + 官方块扩散草稿（BF16）", gb: 55.1, tokens: 3.62, overheadMs: 11.3 },
-      { key: "ours", name: "我们", gb: 20.1, tokens: 4.50, overheadMs: 7.5 }
+      { key: "prod", name: "Production (vLLM + MTP)", gb: 61.4, tokens: 2.72, overheadMs: 6.6 },
+      { key: "dflash", name: "SGLang + official block-diffusion draft (BF16)", gb: 55.1, tokens: 3.62, overheadMs: 11.3 },
+      { key: "ours", name: "Ours", gb: 20.1, tokens: 4.50, overheadMs: 7.5 }
     ],
     mtpSurvival: [0.756, 0.554, 0.405], mtpCap: 1.47, dflashStock: { gain: 1.096, ci: [0.98, 1.19] }
   },
   quant: [
-    { label: "全部 8 比特（51 → 28 GB）", verdict: "pass", note: "KL 0.0004" },
-    { label: "MLP 压到 6 比特", verdict: "pass", note: "再快 1.26 倍" },
-    { label: "再压到 4 比特", verdict: "fail", note: "一致率 96.95% < 97%" },
-    { label: "3 比特以下", verdict: "fail", note: "KL 0.035–0.198" }
+    { label: "All weights to 8 bits (51 → 28 GB)", verdict: "pass", note: "KL 0.0004" },
+    { label: "MLPs to 6 bits", verdict: "pass", note: "another 1.26× faster" },
+    { label: "Down to 4 bits", verdict: "fail", note: "top-1 agreement 96.95% < 97%" },
+    { label: "Below 3 bits", verdict: "fail", note: "KL 0.035–0.198" }
   ],
   shortLong: { short: 0.0056, long: 0.0145, shortGate: 0.010, longGate: 0.0085 },
   swap: { cells: { "orig,orig": 0.006422, "orig,comp": 0.006688, "comp,orig": 0.013618, "comp,comp": 0.014481 },
@@ -59,15 +59,15 @@ window.D = {
     k4v4: { bf16Ms: 0.831, k4Ms: 1.530 }, fp4: { layers: 4, gain: 1.012 },
     oracle: { avg: [23.8, 31.2], best: 41.3, need: [55, 75] }
   },
-  capacity: { steps: [["耦合的基线", 312589], ["释放重复词表", 337994], ["草稿区按窗口定大小", 364193], ["两者合计", 397537], ["+ 紧凑主体", 408770]],
+  capacity: { steps: [["Coupled baseline", 312589], ["Free the duplicate vocabulary", 337994], ["Size the draft pool to its window", 364193], ["Both together", 397537], ["+ compact body", 408770]],
               fullContext: 262144, imageGiB: 3.8 },
   host: { before: 436.6, after: 176.3, gain: 2.48, ttft: [76.7, 2.9], sessions: 3 },
   progress: [
-    { name: "生产部署（vLLM + MTP）", tok: 51.38, gain: 1.0 },
-    { name: "6/8 比特权重 + 树形投机", tok: 139.71, gain: 2.4988, ci: [2.18, 2.83] },
-    { name: "+ 原始权重生成的 FP8 预填充", tok: 154.64, gain: 2.8395, ci: [2.58, 3.11] },
-    { name: "+ 紧凑输出头 + 重新训练的草稿", tok: 169.90, gain: 3.0579, ci: [2.70, 3.47] },
-    { name: "+ 深浅不对称布局、按寿命分显存、主机内存层", tok: 181.65, gain: 3.2182, ci: [2.80, 3.67] }
+    { name: "Production (vLLM + MTP)", tok: 51.38, gain: 1.0 },
+    { name: "6/8-bit weights + tree speculation", tok: 139.71, gain: 2.4988, ci: [2.18, 2.83] },
+    { name: "+ FP8 prefill weights made from the original", tok: 154.64, gain: 2.8395, ci: [2.58, 3.11] },
+    { name: "+ compact output head + retrained draft", tok: 169.90, gain: 3.0579, ci: [2.70, 3.47] },
+    { name: "+ depth-asymmetric layout, lifetime-based memory, host tier", tok: 181.65, gain: 3.2182, ci: [2.80, 3.67] }
   ],
   headline: { gain: 3.22, ci: [2.80, 3.67], ar: 10.5, kl: 0.0053, top1: 97.5 },
   closedLoop: { prod: 145, ours: 143, n: 200, diff: -1.0, ci: [-6.7, 4.7], p: 0.86,
@@ -82,3 +82,23 @@ window.D = {
     amdahl: { zeroTTFT: 6.85, decode10x: 6.92 }
   }
 };
+
+/* 16.5 GB maps (per layer: [mixer bits, MLP bits]) — TASA (rolled, H=256), the single-step rule (instantaneous KL, H=1),
+   diagonal weight-statistics sensitivity, and the per-layer derivative map. The derivative reproduces the first two exactly. */
+window.D.maps16 = {"tasa_16_5": [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [8, 8], [8, 8], [8, 8], [8, 8], [6, 6], [6, 6], [6, 6], [6, 6], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]], "single_16_5": [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [6, 4], [6, 4], [6, 4], [6, 4], [4, 4], [4, 4], [4, 4], [4, 4], [6, 4], [6, 4], [6, 4], [6, 4], [8, 4], [8, 4], [8, 4], [8, 4], [6, 6], [6, 6], [6, 6], [6, 6], [6, 4], [6, 4], [6, 4], [6, 4], [4, 4], [4, 4], [4, 4], [4, 4], [6, 8], [6, 8], [6, 8], [6, 8]], "diag_16_5": [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 6], [4, 6], [4, 6], [4, 6], [4, 8], [4, 8], [4, 8], [4, 8], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [8, 4], [8, 4], [8, 4], [8, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4]], "layer_16_5": [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [6, 4], [4, 4], [4, 4], [4, 4], [6, 4], [4, 4], [4, 4], [4, 4], [6, 4], [4, 4], [4, 4], [4, 4], [8, 4], [4, 4], [6, 4], [6, 4], [8, 4], [6, 4], [6, 4], [6, 4], [8, 4], [4, 4], [4, 4], [4, 4], [8, 4], [6, 4], [6, 4], [6, 4], [8, 4], [6, 4], [6, 4], [6, 4], [8, 8], [6, 6], [6, 8], [6, 8], [6, 6], [4, 4], [4, 4], [4, 4], [6, 4], [4, 4], [4, 4], [4, 4], [6, 4], [4, 4], [4, 4], [6, 4], [6, 8]]};
+
+/* Mean full-vocabulary KL of the four 16.5 GB layouts over eight real long histories (report table, 16.499 GB,
+   all eight tasks; per-layer from the TASA-gradient study). */
+window.D.maps16kl = { diag_16_5: 0.013964, single_16_5: 0.011599, tasa_16_5: 0.011139, layer_16_5: 0.010248 };
+
+/* Uniform-precision steps for the "fewer bits" figure. Bytes are one full target sweep. Short = the usual short
+   development tests; long = four real RGB histories of 200k–225k tokens (only measured for the 4-bit system).
+   Sources: direction register (w8, sealed W6/W8 tree, ephemeral-w4-turn-rebase, sub-four-bit, w4). */
+window.D.quantSteps = [
+  { bits: "16", label: "BF16 (original)", gb: 51.244, shortKL: 0, longKL: null, note: "reference" },
+  { bits: "8", label: "8 bits everywhere", gb: 28.443, shortKL: 0.000392, longKL: null, note: "passes" },
+  { bits: "6", label: "6-bit MLPs, 8-bit rest", gb: 24.694, shortKL: 0.002433, longKL: null, note: "passes; 6-bit MLPs alone gave 1.26× over BF16 MLPs" },
+  { bits: "4", label: "4-bit MLPs and projections", gb: 15.94, shortKL: 0.005573, longKL: 0.014481, note: "passes short tests, fails long histories" },
+  { bits: "<3", label: "2–3-bit MLPs", gb: null, shortKL: [0.03503, 0.19834], longKL: null, note: "fails" }
+];
+window.D.plainW4Top1 = 96.953; /* plain scaled 4-bit everywhere: top-1 agreement %, below the 97% gate */

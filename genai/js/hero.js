@@ -75,13 +75,13 @@
       // labels
       ctx.font = `12px Inter, "Noto Sans SC", sans-serif`; ctx.textAlign = "right"; ctx.fillStyle = C.fg3;
       if (g.left > 20) {
-        ctx.fillText("混合层", g.left - 10, g.top + ROWS * g.ch / 2);
+        ctx.fillText("mixer", g.left - 10, g.top + ROWS * g.ch / 2);
         ctx.fillText("MLP", g.left - 10, g.top + (ROWS + GAP_ROWS + ROWS / 2) * g.ch);
       }
       ctx.textAlign = "center";
       const yb = g.top + (ROWS * 2 + GAP_ROWS) * g.ch + 22;
       [0, 16, 32, 48].forEach((i) => ctx.fillText(String(i), g.left + (i + 0.5) * g.cw, yb));
-      ctx.textAlign = "right"; ctx.fillText(g.w < 700 ? "深" : "层号　浅 → 深", g.w - 8, yb);
+      ctx.textAlign = "right"; ctx.fillText(g.w < 700 ? "deep" : "layer   shallow → deep", g.w - 8, yb);
       if (p < 1) state.raf = requestAnimationFrame(draw); else state.prev = null;
     }
 
@@ -99,7 +99,7 @@
       if (i < 0 || i >= L) { V.tip.hide(); return; }
       const isAttn = i % D.arch.fullEvery === D.arch.fullEvery - 1;
       const [mx, mlp] = D.derivative.maps[state.map][i];
-      V.tip.show(e, `<b>第 ${i} 层</b> · ${isAttn ? "标准注意力" : "线性注意力（GDN）"}<br><span class="k">混合层</span> <span class="mono">${mx}</span> 比特 · <span class="k">MLP</span> <span class="mono">${mlp}</span> 比特`);
+      V.tip.show(e, `<b>Layer ${i}</b> · ${isAttn ? "full attention" : "linear attention (GDN)"}<br><span class="k">mixer</span> <span class="mono">${mx}</span>-bit · <span class="k">MLP</span> <span class="mono">${mlp}</span>-bit`);
     };
     cv.onpointerleave = () => V.tip.hide();
 
@@ -107,10 +107,10 @@
     if (ctr && !ctr.dataset.built) {
       ctr.dataset.built = "1";
       const keyOf = () => state.map;
-      V.segmented(ctr, [["grouped", "每 4 层一组"], ["layer", "逐层分配"]], keyOf().startsWith("layer") ? "layer" : "grouped",
-        (k) => start(`${k}_${keyOf().endsWith("18_76") ? "18_76" : "17_2"}`), "分配粒度");
+      V.segmented(ctr, [["grouped", "4-layer groups"], ["layer", "per layer"]], keyOf().startsWith("layer") ? "layer" : "grouped",
+        (k) => start(`${k}_${keyOf().endsWith("18_76") ? "18_76" : "17_2"}`), "Allocation granularity");
       V.segmented(ctr, [["17_2", "17.2 GB"], ["18_76", "18.76 GB"]], keyOf().endsWith("18_76") ? "18_76" : "17_2",
-        (b) => start(`${keyOf().startsWith("layer") ? "layer" : "grouped"}_${b}`), "预算");
+        (b) => start(`${keyOf().startsWith("layer") ? "layer" : "grouped"}_${b}`), "Budget");
     }
     window.addEventListener("v-theme", () => start());
     let lw = window.innerWidth;

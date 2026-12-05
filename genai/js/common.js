@@ -42,6 +42,24 @@
   V.scale = (d0, d1, r0, r1) => (x) => r0 + (x - d0) / (d1 - d0) * (r1 - r0);
   V.reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* run cb once when el first scrolls into view (entrance animations); immediately if reduced motion or no IO */
+  V.onVisible = (el, cb, threshold = 0.25) => {
+    if (V.reduced() || !("IntersectionObserver" in window)) { cb(); return; }
+    const io = new IntersectionObserver((en) => { if (en.some((e) => e.isIntersecting)) { io.disconnect(); cb(); } }, { threshold });
+    io.observe(el);
+  };
+  /* tween a number from a to b over ms with ease-out, calling step(value, t) each frame */
+  V.tween = (a, b, ms, step, done) => {
+    if (V.reduced()) { step(b, 1); done && done(); return; }
+    const t0 = performance.now();
+    const tick = (now) => {
+      const t = Math.max(0, Math.min(1, (now - t0) / ms)), e = 1 - Math.pow(1 - t, 3);
+      step(a + (b - a) * e, t);
+      if (t < 1) requestAnimationFrame(tick); else done && done();
+    };
+    requestAnimationFrame(tick);
+  };
+
   /* rounded-top bar (4px data end), anchored on the baseline */
   V.bar = (parent, x, y, w, h, fill, r = 4, attrs = {}) => {
     if (h <= 0 || w <= 0) return V.svg("rect", { x, y, width: Math.max(w, 0), height: Math.max(h, 0), fill, ...attrs }, parent);
@@ -111,7 +129,7 @@
     if (!body) return;
     states[id] = states[id] || {};
     body.innerHTML = "";
-    try { builders[id](body, states[id]); } catch (err) { console.error(id, err); body.textContent = "（图加载失败）"; }
+    try { builders[id](body, states[id]); } catch (err) { console.error(id, err); body.textContent = "(figure failed to load)"; }
   }
   function mountAll() { Object.keys(builders).forEach(mount); }
   V.remount = mount;
