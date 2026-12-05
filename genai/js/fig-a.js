@@ -8,11 +8,11 @@
 
   /* scoped styles */
   const css = `
-  #fig-episode .fa-btn, #fig-latency .fa-btn { border: 1px solid var(--rule); background: transparent; color: var(--fg1);
+  #fig-episode .fa-btn, #fig-latency .fa-btn, #fig-mech .fa-btn { border: 1px solid var(--rule); background: transparent; color: var(--fg1);
     font: 13px var(--font-sans); padding: 4px 13px; border-radius: 999px; cursor: pointer; }
-  #fig-episode .fa-btn:hover, #fig-latency .fa-btn:hover { border-color: var(--fg3); color: var(--fg); }
+  #fig-episode .fa-btn:hover, #fig-latency .fa-btn:hover, #fig-mech .fa-btn:hover { border-color: var(--fg3); color: var(--fg); }
   #fig-episode .fa-btn:disabled { opacity: .4; cursor: default; }
-  #fig-episode .fa-btn:focus-visible, #fig-latency .fa-btn:focus-visible { outline: 2px solid var(--c-ours); outline-offset: 2px; }
+  #fig-episode .fa-btn:focus-visible, #fig-latency .fa-btn:focus-visible, #fig-mech .fa-btn:focus-visible { outline: 2px solid var(--c-ours); outline-offset: 2px; }
   #fig-arch .fa-detail { font: 13.5px/1.65 var(--font-sans); color: var(--fg1); min-height: 4.9em; margin: 6px 0 4px;
     padding: 10px 14px; border-left: 2px solid var(--rule); }
   #fig-arch .fa-detail b { color: var(--fg); font-weight: 600; }
@@ -33,7 +33,20 @@
   #fig-latency .fa-read .big { font-family: var(--font-mono); font-size: 26px; color: var(--fg); letter-spacing: -.02em; }
   #fig-latency .fa-read .mono { font-family: var(--font-mono); font-size: 13px; }
   #fig-latency .fa-presets { display: inline-flex; gap: 8px; flex-wrap: wrap; }
-  @media (max-width: 600px) { #fig-arch .fa-cards { grid-template-columns: 1fr; } }
+  #fig-mech .fa-btn { min-width: 5.2em; }
+  #fig-mech svg .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  #fig-mech .fm-cmp { display: grid; grid-template-columns: 190px 1fr 1fr; margin-top: 18px; border-top: 1px solid var(--rule);
+    font: 13px/1.55 var(--font-sans); color: var(--fg1); }
+  #fig-mech .fm-cmp > div { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--rule-soft); }
+  #fig-mech .fm-cmp .hd { display: flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 500; }
+  #fig-mech .fm-cmp .lab { color: var(--fg3); }
+  #fig-mech .fm-cmp .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  @media (max-width: 600px) {
+    #fig-arch .fa-cards { grid-template-columns: 1fr; }
+    #fig-mech .fm-cmp { grid-template-columns: 1fr 1fr; }
+    #fig-mech .fm-cmp .corner { display: none; }
+    #fig-mech .fm-cmp .lab { grid-column: 1 / -1; padding: 9px 0 0; border-bottom: 0; font-size: 12px; }
+  }
   `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -277,6 +290,325 @@
     V.el("div", { class: "t" }, c3, `<span class="sw" style="background:${C.draft}"></span>Draft window`);
     V.el("div", { class: "big" }, c3, `${V.int(A.draft.window)} tokens`);
     V.el("div", {}, c3, `The ${A.draft.layers}-layer draft model sees only the latest ${V.int(A.draft.window)} tokens and guesses ${A.draft.block} at once; whatever slides out of the window is dropped.`);
+  });
+
+  /* ---------------------------------------------------------------- fig-mech */
+  /* Schematic, deterministic toy of both mechanisms in 8 dimensions (the real heads are 256-dim attention heads and
+     128 x 128 Gated DeltaNet memories). Measured facts in the labels come from D.arch and D.memory. */
+  let mechCache = null;
+  function mechSim(NT) {
+    if (mechCache && mechCache.NT === NT) return mechCache;
+    let seed = 20261205 >>> 0;
+    const rnd = () => {
+      seed = (seed + 0x6D2B79F5) >>> 0; let z = seed;
+      z = Math.imul(z ^ (z >>> 15), z | 1); z ^= z + Math.imul(z ^ (z >>> 7), z | 61);
+      return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
+    };
+    const randn = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    const d = 8, vec = (f) => Array.from({ length: d }, f);
+    const unit = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
+    const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+    const mv = (M, x) => M.map((row) => dot(row, x));
+    const fro = (M) => Math.sqrt(M.reduce((s, row) => s + row.reduce((a, x) => a + x * x, 0), 0));
+    const S = [vec(() => new Array(d).fill(0))], steps = [null], keys = [null], attn = [null], ret = [0];
+    let R = null, r1 = 1;
+    for (let t = 1; t <= NT; t++) {
+      const j0 = Math.floor(rnd() * d);
+      const k = unit(vec((_, j) => 0.35 * randn() + (j === j0 ? 1.8 : 0)));
+      const v = vec(() => 0.9 * randn()), q = unit(vec(() => randn()));
+      const alpha = 0.8 + 0.14 * rnd(), beta = 0.45 + 0.45 * rnd();
+      // S_t = alpha S_{t-1} (I - beta k k^T) + beta v k^T
+      const P = S[t - 1], Pk = mv(P, k);
+      const N = P.map((row, i) => row.map((x, j) => alpha * (x - beta * Pk[i] * k[j]) + beta * v[i] * k[j]));
+      S.push(N);
+      // token 1's own write, carried through the same fading and erasing
+      if (t === 1) { R = v.map((vi) => k.map((kj) => beta * vi * kj)); r1 = fro(R); }
+      else { const Rk = mv(R, k); R = R.map((row, i) => row.map((x, j) => alpha * (x - beta * Rk[i] * k[j]))); }
+      ret.push(fro(R) / r1);
+      steps.push({ k, v, q, o: mv(N, q), alpha, beta });
+      keys.push(unit(vec(() => randn())));
+      const qa = unit(vec(() => randn()));
+      const sc = keys.slice(1).map((K) => Math.exp(2.4 * dot(qa, K))), z = sc.reduce((a, b) => a + b, 0);
+      attn.push(sc.map((x) => x / z));
+    }
+    const smax = Math.max(...S.flat(2).map(Math.abs));
+    const vmax = Math.max(...steps.slice(1).flatMap((s) => s.v.map(Math.abs)));
+    const omax = Math.max(...steps.slice(1).flatMap((s) => s.o.map(Math.abs)));
+    mechCache = { NT, S, steps, attn, ret, smax, vmax, omax };
+    return mechCache;
+  }
+  /* text with simple sub/superscripts: segments are strings, { sub } or { sup } */
+  function formula(parent, x, y, segs, attrs = {}) {
+    const t = V.svg("text", { x, y, ...attrs }, parent);
+    let off = 0;
+    segs.forEach((s) => {
+      const small = typeof s !== "string", shift = !small ? 0 : s.sub !== undefined ? 3.5 : -5;
+      const ts = V.svg("tspan", { dy: shift - off, "font-size": small ? "0.72em" : undefined }, t);
+      ts.textContent = small ? (s.sub ?? s.sup) : s; off = shift;
+    });
+    return t;
+  }
+  /* greedy word wrap measured in the SVG itself; returns the baseline of the last line */
+  function wrapText(parent, x, y, str, maxW, lh, attrs = {}) {
+    let line = [], yy = y, t = V.text(parent, x, yy, "", attrs);
+    str.split(" ").forEach((w) => {
+      line.push(w); t.textContent = line.join(" ");
+      if (line.length > 1 && t.getComputedTextLength() > maxW * 0.96) {
+        line.pop(); t.textContent = line.join(" "); yy += lh; t = V.text(parent, x, yy, w, attrs); line = [w];
+      }
+    });
+    return yy;
+  }
+
+  V.register("fig-mech", (body, state) => {
+    const C = V.color, A = D.arch, MEM = D.memory;
+    const W = widthOf(body, 960), narrow = W < 700;
+    const NT = 22, sim = mechSim(NT);
+    if (state.t === undefined) { state.t = 1; state.ph = 0; state.playing = false; }
+    const gen = state.gen = (state.gen || 0) + 1;
+    const durOf = (t) => (t <= 3 ? 1700 : 900);                  // unhurried: the first tokens show each phase
+    const ez = (x) => 1 - Math.pow(1 - V.clamp(x, 0, 1), 3);
+    const win = (ph, a, b) => ez((ph - a) / (b - a));
+    const kvKB = A.kvBytesPerToken / 1024 / A.attnLayers;          // per token per layer: 4 KB
+    const layerMB = 48 * 128 * 128 * 4 / 1e6;                       // 48 value heads x 128 x 128 x FP32
+
+    // controls
+    const ctr = V.controls(body);
+    const btn = V.el("button", { type: "button", class: "fa-btn" }, ctr, "Play");
+    const scrub = V.slider(ctr, { label: "Token", min: 1, max: NT, step: 1, value: state.t, format: (v) => `${v} / ${NT}`,
+      onInput: (v) => { state.playing = false; state.t = v; state.ph = 1; setBtn(); render(); } });
+    const setBtn = () => { btn.textContent = state.playing ? "Pause" : "Play"; };
+    const syncScrub = () => { if (+scrub.value !== state.t) { scrub.value = state.t; scrub.nextElementSibling.textContent = `${state.t} / ${NT}`; } };
+
+    const GAP = 48, LW = narrow ? W : (W - GAP) / 2, RW = LW;
+    const svg = V.canvas(body, W, 400, "Full attention and Gated DeltaNet, token by token (schematic)");
+
+    /* ---------------- left: full attention ---------------- */
+    const lg = V.svg("g", {}, svg);
+    swatch(lg, 0, 15, C.kv, 10);
+    const lt = V.text(lg, 16, 15, "Full attention", { "font-size": 14, "font-weight": 600 });
+    V.svg("tspan", { class: "muted", "font-weight": 400 }, lt).textContent = `  ·  ${A.attnLayers} layers`;
+    formula(lg, 0, 40, ["o", { sub: "t" }, " = Σ", { sub: "i ≤ t" }, " softmax(q", { sub: "t" }, " · k", { sub: "i" }, ") v", { sub: "i" }],
+      { "font-size": 13, class: "muted" });
+    V.text(lg, 0, 70, narrow ? "KV cache: append-only" : "KV cache: one key and value per token, append-only", { "font-size": 11.5, class: "muted" });
+    // right-panel geometry first, so the two "token 1" meters can share a baseline on wide screens
+    const off = narrow ? 19 : 0, mx = 40, my = 98 + off, mp = 22, mc = 19, n = 8, msz = n * mp;
+    const rmY = my + msz + 48;
+    const cx0 = 16, cy0 = 84, kh = 17, cgap = 2, cellH = kh * 2 + cgap;
+    const pitch = (LW - cx0) / NT, cw = Math.min(pitch - 3, 18);
+    const cellX = (i) => cx0 + (i - 1) * pitch + (pitch - cw) / 2, cellC = (i) => cellX(i) + cw / 2;
+    V.text(lg, 4, cy0 + 13, "k", { "font-size": 11, class: "faint", "font-style": "italic" });
+    V.text(lg, 4, cy0 + kh + cgap + 13, "v", { "font-size": 11, class: "faint", "font-style": "italic" });
+    const lineG = V.svg("g", {}, lg);
+    const qy = cy0 + cellH + 72;
+    const lines = [], cells = [];
+    for (let i = 1; i <= NT; i++) {
+      lines.push(V.svg("line", { x1: 0, y1: qy - 10, x2: cellC(i), y2: cy0 + cellH + 1, stroke: C.kv, "stroke-width": 1.3, "stroke-opacity": 0 }, lineG));
+      const g = V.svg("g", { opacity: 0 }, lg);
+      V.svg("rect", { x: cellX(i), y: cy0, width: cw, height: kh, rx: 2.5, fill: C.kv }, g);
+      V.svg("rect", { x: cellX(i), y: cy0 + kh + cgap, width: cw, height: kh, rx: 2.5, fill: C.kv, "fill-opacity": 0.45 }, g);
+      if (i === 1) V.svg("rect", { x: cellX(1) - 2.5, y: cy0 - 2.5, width: cw + 5, height: cellH + 5, rx: 4, fill: "none", stroke: C.fg, "stroke-width": 1.3 }, g);
+      V.svg("rect", { x: cellX(i) - 1, y: cy0 - 4, width: pitch, height: cellH + 8, fill: "transparent" }, g);
+      V.hover(g, `<b>Token ${i}: key and value</b><br>${A.kvHeads} KV heads × ${A.headDim} dims × 2 × BF16 = <span class="mono">${kvKB} KB</span> per layer, <span class="mono">${A.kvBytesPerToken / 1024} KB</span> over ${A.attnLayers} layers<br><span class="k">${A.qHeads} query heads share the ${A.kvHeads} KV heads; kept verbatim until the task ends</span>`);
+      cells.push(g);
+    }
+    const tok1 = V.text(lg, cellX(1) - 2, cy0 + cellH + 16, "token 1", { "font-size": 11.5, "font-weight": 600, opacity: 0, class: "halo" });
+    const tokT = V.text(lg, 0, cy0 + cellH + 16, "", { "font-size": 11.5, class: "muted halo", "text-anchor": "middle" });
+    const qG = V.svg("g", { opacity: 0 }, lg);
+    V.svg("circle", { cx: 0, cy: qy, r: 10, fill: C.kv }, qG);
+    V.text(qG, 0, qy + 4, "q", { "font-size": 12, "font-weight": 600, "text-anchor": "middle", style: "fill:#fff" });
+    V.hover(qG, "<b>The new token's query</b><br>compared with every cached key; line opacity shows the attention weight<br><span class=\"k\">weights are schematic</span>");
+    const read1 = V.text(lg, 0, qy + 40, "", { "font-size": 12.5 });
+    const read2 = V.text(lg, 0, qy + 57, "", { "font-size": 12, class: "muted" });
+    const lmY = narrow ? qy + 92 : rmY, lbw = LW - (narrow ? 132 : 150);
+    V.text(lg, 0, lmY, "Token 1 in the cache", { "font-size": 12, "font-weight": 600 });
+    V.svg("rect", { x: 0, y: lmY + 9, width: lbw, height: 8, rx: 4, fill: C.bg2 }, lg);
+    const lmBar = V.svg("rect", { x: 0, y: lmY + 9, width: 0, height: 8, rx: 4, fill: C.kv }, lg);
+    const lmVal = V.text(lg, lbw + 10, lmY + 17, "", { "font-size": 12, class: "mono" });
+    const leftH = lmY + 26;
+
+    /* ---------------- right: Gated DeltaNet ---------------- */
+    const RX = narrow ? 0 : LW + GAP, RY = narrow ? leftH + 40 : 0;
+    const divider = narrow ? V.svg("line", { x1: 0, y1: leftH + 18, x2: W, y2: leftH + 18, class: "axis" }, svg)
+      : V.svg("line", { x1: LW + GAP / 2, y1: 4, x2: LW + GAP / 2, y2: 4, class: "axis" }, svg);
+    const rg = V.svg("g", { transform: `translate(${RX} ${RY})` }, svg);
+    swatch(rg, 0, 15, C.gdn, 10);
+    const rt = V.text(rg, 16, 15, "Gated DeltaNet", { "font-size": 14, "font-weight": 600 });
+    V.svg("tspan", { class: "muted", "font-weight": 400 }, rt).textContent = `  ·  ${A.gdnLayers} layers`;
+    const fS = ["S", { sub: "t" }, " = α", { sub: "t" }, " S", { sub: "t−1" }, " (I − β", { sub: "t" }, " k", { sub: "t" }, "k", { sub: "t" }, { sup: "T" }, ") + β", { sub: "t" }, " v", { sub: "t" }, "k", { sub: "t" }, { sup: "T" }];
+    const fO = ["o", { sub: "t" }, " = S", { sub: "t" }, " q", { sub: "t" }];
+    if (narrow) { formula(rg, 0, 40, fS, { "font-size": 13, class: "muted" }); formula(rg, 0, 59, fO, { "font-size": 13, class: "muted" }); }
+    else formula(rg, 0, 40, [...fS, ",     ", ...fO], { "font-size": 13, class: "muted" });
+    V.text(rg, 0, 70 + off, narrow ? "Memory S: fixed size (schematic)" : "Memory S: one fixed-size matrix per head (8 × 8 schematic of 128 × 128)", { "font-size": 11.5, class: "muted" });
+    const kG = V.svg("g", { opacity: 0 }, rg), vG = V.svg("g", { opacity: 0 }, rg), qGr = V.svg("g", { opacity: 0 }, rg), oG = V.svg("g", { opacity: 0 }, rg);
+    const kR = [], vR = [], qR = [], oR = [];
+    for (let j = 0; j < n; j++) {
+      kR.push(V.svg("rect", { x: mx + j * mp, y: my - 14, width: mc, height: 8, rx: 2, fill: C.gdn }, kG));
+      qR.push(V.svg("rect", { x: mx + j * mp, y: my + msz + 4, width: mc, height: 8, rx: 2, fill: C.gdn }, qGr));
+      vR.push(V.svg("rect", { x: mx - 14, y: my + j * mp, width: 8, height: mc, rx: 2, fill: C.gdn }, vG));
+      oR.push(V.svg("rect", { x: mx + msz + 4, y: my + j * mp, width: 8, height: mc, rx: 2, fill: C.gdn }, oG));
+    }
+    formula(kG, mx - 6, my - 6, ["k", { sub: "t" }], { "font-size": 12, "text-anchor": "end", "font-style": "italic" });
+    formula(vG, mx - 18, my + msz / 2 + 4, ["v", { sub: "t" }], { "font-size": 12, "text-anchor": "end", "font-style": "italic" });
+    formula(qGr, mx - 6, my + msz + 12, ["q", { sub: "t" }], { "font-size": 12, "text-anchor": "end", "font-style": "italic" });
+    formula(oG, mx + msz + 16, my + msz / 2 + 4, ["o", { sub: "t" }], { "font-size": 12, "font-style": "italic" });
+    const cellV = [], cellF = [], colB = [], rowB = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = mx + j * mp, y = my + i * mp;
+      V.svg("rect", { x, y, width: mc, height: mc, rx: 2.5, fill: C.bg2 }, rg);
+      cellV.push(V.svg("rect", { x, y, width: mc, height: mc, rx: 2.5, fill: C.gdn, "fill-opacity": 0 }, rg));
+    }
+    // the rank-1 write as a cross: a band down each column (weighted by k) and across each row (weighted by v)
+    for (let j = 0; j < n; j++) {
+      colB.push(V.svg("rect", { x: mx + j * mp - 1.5, y: my - 3, width: mc + 3, height: msz + 2, rx: 4, fill: C.gdn, "fill-opacity": 0 }, rg));
+      rowB.push(V.svg("rect", { x: mx - 3, y: my + j * mp - 1.5, width: msz + 2, height: mc + 3, rx: 4, fill: C.gdn, "fill-opacity": 0 }, rg));
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = mx + j * mp, y = my + i * mp;
+      cellF.push(V.svg("rect", { x: x + 0.75, y: y + 0.75, width: mc - 1.5, height: mc - 1.5, rx: 2, fill: "none", stroke: C.fg, "stroke-width": 1.5, "stroke-opacity": 0 }, rg));
+    }
+    const mHit = V.svg("rect", { x: mx - 2, y: my - 2, width: msz + 2, height: msz + 2, fill: "transparent" }, rg);
+    V.hover(mHit, `<b>Memory S</b><br>per value head a 128 × 128 matrix in FP32 (8 × 8 here, schematic)<br>16 key heads, 48 value heads: about <span class="mono">${V.fmt(layerMB, 1)} MB</span> per layer<br><span class="k">${A.gdnLayers} layers with the convolution state: ${A.gdnStateMB} MB in total, whatever the context length</span>`);
+    // the three steps of one token
+    const px = mx + msz + (narrow ? 32 : 50);
+    const phases = narrow
+      ? [["Fade", ["all × α", { sub: "t" }]], ["Erase, write", ["delta rule, β", { sub: "t" }]], ["Read", ["o", { sub: "t" }, " = S", { sub: "t" }, "q", { sub: "t" }]]]
+      : [["Fade", ["every entry × α", { sub: "t" }]], ["Erase and write", ["delta rule, strength β", { sub: "t" }]], ["Read", ["one matrix–vector product"]]];
+    const phG = phases.map(([title, sub], i) => {
+      const g = V.svg("g", { opacity: 0.35 }, rg), y = my + 16 + i * 50;
+      V.text(g, px, y, String(i + 1), { "font-size": 12.5, "font-weight": 600, style: `fill:${C.gdn}` });
+      V.text(g, px + 14, y, title, { "font-size": 12.5, "font-weight": 600 });
+      formula(g, px + 14, y + 16, sub, { "font-size": 11.5, class: "muted" });
+      return g;
+    });
+    const abT = V.text(rg, px, my + 166, "", { "font-size": 11.5, class: "faint mono" });
+    const rbw = RW - (narrow ? 132 : 150);
+    V.text(rg, 0, rmY, narrow ? "Token 1 still in memory" : "Token 1 still in memory (schematic)", { "font-size": 12, "font-weight": 600 });
+    V.svg("rect", { x: 0, y: rmY + 9, width: rbw, height: 8, rx: 4, fill: C.bg2 }, rg);
+    const rmBar = V.svg("rect", { x: 0, y: rmY + 9, width: 0, height: 8, rx: 4, fill: C.gdn }, rg);
+    const rmVal = V.text(rg, rbw + 10, rmY + 17, "", { "font-size": 12, class: "mono" });
+    const noteEnd = wrapText(rg, 0, rmY + 42, `Measured in PEAR: after ${V.int(2048)} tokens most heads keep ≤ ${MEM.retentionAfter2k} of an old token; ${MEM.slowHeads} slow heads per layer stay above 0.1.`, RW, 16, { "font-size": 12, class: "muted" });
+    const rmHit = V.svg("rect", { x: 0, y: rmY - 14, width: RW, height: 34, fill: "transparent" }, rg);
+    V.hover(rmHit, `<b>How much of token 1's write is left</b><br>its share of the memory after every later fade and erase (schematic toy)<br><span class="k">measured: ≤ ${MEM.retentionAfter2k} after ${V.int(2048)} tokens in most heads; ${MEM.slowHeads} slow heads per layer stay above 0.1</span>`);
+    const rightH = noteEnd + 10;
+    const H = narrow ? RY + rightH : Math.max(leftH, rightH) + 4;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    if (!narrow) divider.setAttribute("y2", H - 4);
+
+    /* ---------------- comparison strip ---------------- */
+    const cmp = V.el("div", { class: "fm-cmp" }, body);
+    const at200 = V.fmt(A.kvBytesPerToken * 200000 / 1e9, 1);
+    [["", `<span class="sw" style="background:${C.kv}"></span>Full attention`, `<span class="sw" style="background:${C.gdn}"></span>Gated DeltaNet`],
+     ["Size as the history grows", `Grows ${A.kvBytesPerToken / 1024} KB per token: ${at200} GB at 200k tokens`,
+      `Fixed: ${A.gdnStateMB} MB in total, about ${V.fmt(layerMB, 1)} MB per layer (48 heads × 128 × 128 × FP32)`],
+     ["What each token reads", "Every past key and value", "One matrix per head"],
+     ["Overwritten", "Never", "At every token"]].forEach((row, r) => {
+      row.forEach((html, c) => V.el("div", { class: r === 0 ? (c === 0 ? "corner" : "hd") : (c === 0 ? "lab" : "val") }, cmp, html));
+    });
+
+    /* ---------------- drawing one frame: token t at phase ph in [0, 1] ---------------- */
+    function render() {
+      const t = state.t, ph = V.reduced() ? 1 : state.ph;
+      const st = sim.steps[t], w = sim.attn[t], wmax = Math.max(...w);
+      // left
+      const ap = win(ph, 0, 0.16);
+      cells.forEach((g, k) => {
+        const i = k + 1;
+        if (i < t) { g.setAttribute("opacity", 1); g.removeAttribute("transform"); }
+        else if (i === t) { g.setAttribute("opacity", ap); g.setAttribute("transform", `translate(${(1 - ap) * 10} 0)`); }
+        else g.setAttribute("opacity", 0);
+      });
+      tok1.setAttribute("opacity", t === 1 ? ap : 1);
+      const qx = Math.min(LW - 11, t === 1 ? cellC(1) : V.lerp(cellC(t - 1), cellC(t), ap));
+      qG.setAttribute("opacity", t === 1 ? ap : 1);
+      qG.setAttribute("transform", `translate(${qx} 0)`);
+      const prevW = t > 1 ? sim.attn[t - 1] : null, pmax = prevW ? Math.max(...prevW) : 1;
+      const inn = win(ph, 0.2, 0.55), out = 1 - win(ph, 0, 0.14);
+      lines.forEach((ln, k) => {
+        const i = k + 1;
+        let op = 0;
+        if (i <= t) op = Math.max(op, inn * (0.1 + 0.9 * w[k] / wmax));
+        if (prevW && i < t) op = Math.max(op, out * (0.1 + 0.9 * prevW[k] / pmax));
+        ln.setAttribute("stroke-opacity", op.toFixed(3));
+        ln.setAttribute("x1", qx);
+      });
+      if (t >= 5) {
+        const x = cellC(t), end = x + 26 > LW;
+        tokT.textContent = `token ${t}`; tokT.setAttribute("x", end ? LW : x); tokT.setAttribute("text-anchor", end ? "end" : "middle");
+      } else tokT.textContent = "";
+      read1.textContent = `Token ${t} reads all ${t} cached key${t === 1 ? "" : "s"} and value${t === 1 ? "" : "s"}.`;
+      read2.textContent = `Cache at this layer: ${t} × ${kvKB} KB, and it only grows.`;
+      const l1 = t === 1 ? ap : 1;
+      lmBar.setAttribute("width", lbw * l1); lmVal.textContent = `${Math.round(l1 * 100)}% · verbatim`;
+      // right: the memory as displayed at this phase
+      const P = sim.S[t - 1], N = sim.S[t];
+      const fade = win(ph, 0.12, 0.36), wr = win(ph, 0.38, 0.68);
+      const a = V.lerp(1, st.alpha, fade);
+      const flash = Math.sin(Math.PI * V.clamp((ph - 0.38) / 0.36, 0, 1));
+      const kmax = Math.max(...st.k.map(Math.abs));
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const m = V.lerp(P[i][j] * a, N[i][j], wr);
+        cellV[i * n + j].setAttribute("fill-opacity", Math.min(1, Math.pow(Math.abs(m) / sim.smax, 0.75) * 1.25).toFixed(3));
+        const f = flash * Math.abs(st.v[i]) / sim.vmax * Math.abs(st.k[j]) / kmax;
+        cellF[i * n + j].setAttribute("stroke-opacity", Math.min(1, f * 1.6).toFixed(3));
+      }
+      for (let j = 0; j < n; j++) {
+        colB[j].setAttribute("fill-opacity", (flash * 0.26 * Math.abs(st.k[j]) / kmax).toFixed(3));
+        rowB[j].setAttribute("fill-opacity", (flash * 0.2 * Math.abs(st.v[j]) / sim.vmax).toFixed(3));
+      }
+      const kv = win(ph, 0.3, 0.4) * (1 - win(ph, 0.72, 0.82)), rd = win(ph, 0.7, 0.8);
+      kG.setAttribute("opacity", kv); vG.setAttribute("opacity", kv);
+      qGr.setAttribute("opacity", ph >= 1 ? 1 : rd); oG.setAttribute("opacity", ph >= 1 ? 1 : rd);
+      for (let j = 0; j < n; j++) {
+        kR[j].setAttribute("fill-opacity", (0.12 + 0.88 * Math.abs(st.k[j]) / kmax).toFixed(3));
+        vR[j].setAttribute("fill-opacity", (0.12 + 0.88 * Math.abs(st.v[j]) / sim.vmax).toFixed(3));
+        qR[j].setAttribute("fill-opacity", (0.12 + 0.88 * Math.abs(st.q[j])).toFixed(3));
+        oR[j].setAttribute("fill-opacity", (0.12 + 0.88 * Math.abs(st.o[j]) / sim.omax).toFixed(3));
+      }
+      const cur = ph < 0.37 ? 0 : ph < 0.7 ? 1 : 2;
+      phG.forEach((g, i) => g.setAttribute("opacity", ph >= 1 ? 0.35 : i === cur ? 1 : 0.35));
+      abT.textContent = narrow ? `α ${st.alpha.toFixed(2)} · β ${st.beta.toFixed(2)}` : `α = ${st.alpha.toFixed(2)}  β = ${st.beta.toFixed(2)}`;
+      const r = t === 1 ? wr : V.lerp(sim.ret[t - 1], sim.ret[t], win(ph, 0.12, 0.68));
+      rmBar.setAttribute("width", rbw * r); rmVal.textContent = `${r >= 0.1 ? Math.round(r * 100) : (r * 100).toFixed(1)}%`;
+      syncScrub();
+    }
+
+    /* ---------------- playback: autoplay once on first view, then Play / Pause and the scrubber ---------------- */
+    let raf = 0, last = 0, visible = false;
+    const alive = () => state.gen === gen && svg.isConnected;
+    const frame = (now) => {
+      raf = 0;
+      if (!alive() || !state.playing || !visible) return;
+      const dt = Math.min(64, now - (last || now)); last = now;
+      state.ph += V.reduced() ? dt / 900 : dt / durOf(state.t);
+      if (state.ph >= 1) {
+        if (state.t < NT) { state.t += 1; state.ph = 0; }
+        else { state.ph = 1; state.playing = false; setBtn(); }
+      }
+      render();
+      if (state.playing) raf = requestAnimationFrame(frame);
+    };
+    const kick = () => { if (!raf && state.playing && visible && alive()) { last = 0; raf = requestAnimationFrame(frame); } };
+    btn.addEventListener("click", () => {
+      if (state.playing) state.playing = false;
+      else { if (state.t >= NT && state.ph >= 1) { state.t = 1; state.ph = 0; } state.playing = true; }
+      setBtn(); render(); kick();
+    });
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((en) => {
+        if (!alive()) { io.disconnect(); return; }
+        visible = en.some((e) => e.isIntersecting); kick();
+      }, { threshold: 0.15 });
+      io.observe(svg);
+    } else visible = true;
+    if (!state.played) V.onVisible(svg, () => {
+      state.played = true;
+      if (!alive()) return;
+      if (V.reduced()) { state.t = NT; state.ph = 1; }
+      else { state.t = 1; state.ph = 0; state.playing = true; }
+      setBtn(); render(); kick();
+    }, 0.35);
+    setBtn(); render(); kick();
   });
 
   /* ---------------------------------------------------------------- fig-latency */

@@ -220,7 +220,7 @@
   /* ------------------------------------------------------------------ Figure 6: finite differences vs the derivative */
   V.register("fig-diff", (body, s) => {
     const c = D.derivative.cost;
-    const perSeq = c.tasaSeqTotal / c.tasaArms;                    // 1.244 GPU-min per candidate (TASA's native rollouts)
+    const perSeq = c.tasaSeqTotal / c.tasaArms;                    // 1.244 GPU-min per candidate (native roll-outs)
     const perPar = (c.parallelTotal96 - c.loadMin) / c.tasaArms;    // per candidate after the parallel teacher-forced pass
     const seq = (n) => perSeq * n, par = (n) => c.loadMin + perPar * n, der = () => c.derivFlat;
     const cross = (c.derivFlat - c.loadMin) / perPar;               // where the parallel per-candidate line meets the flat derivative
@@ -242,7 +242,7 @@
     function drawTrunc() {
       tOut.innerHTML = s.trunc === "one"
         ? `→ the layout is identical to the <b>single-step error rule</b>’s (<span class="mono">${D.derivative.truncSameMaps}</span> budgets)`
-        : `→ the layout is identical to <b>TASA</b>’s (<span class="mono">${D.derivative.sameMaps}</span> budgets)`;
+        : `→ the layout is identical to the <b>roll-outs</b>’ (<span class="mono">${D.derivative.sameMaps}</span> budgets)`;
     }
     drawTrunc();
     V.el("p", { class: "note" }, body, "Filled dots are measured; dashed lines are extrapolated linearly from the per-candidate cost (estimates by proportion: sequential roll-outs beyond n = 96, the parallel version at any n ≠ 96). The derivative's cost does not depend on the partition: one pass covers every layer and every precision.");
@@ -278,7 +278,7 @@
       V.svg("path", { d: path(der), fill: "none", stroke: C.ours, "stroke-width": 2, ...tag("draw", 0) }, svg);
       // measured dots
       const dots = [
-        [96, seq(96), C.fg3, `<b>Finite differences · sequential roll-outs (TASA as run)</b><br>96 candidates: <span class="mono">${c.tasaSeqTotal}</span> GPU-minutes (measured)`],
+        [96, seq(96), C.fg3, `<b>Finite differences · sequential roll-outs (as run)</b><br>96 candidates: <span class="mono">${c.tasaSeqTotal}</span> GPU-minutes (measured)`],
         [96, c.parallelTotal96, C.base, `<b>Finite differences · parallelized</b><br>96 candidates: <span class="mono">${c.parallelTotal96}</span> GPU-minutes (measured)`],
         [96, c.derivFlat, C.ours, `<b>Derivative (backpropagation)</b><br><span class="mono">${c.derivFlat}</span> GPU-minutes (measured); any partition in one pass`]
       ];
@@ -312,8 +312,8 @@
       V.text(g, 0, 13, "Error at equal bytes (KL, eight real long histories)", { class: "muted", "font-size": 11.5 });
       // legend
       const lgY = 30;
-      V.svg("rect", { x: 0, y: lgY - 9, width: 10, height: 10, rx: 2, fill: C.base }, g); V.text(g, 15, lgY, "4-layer groups (TASA)", { "font-size": 11.5 });
-      V.svg("rect", { x: 162, y: lgY - 9, width: 10, height: 10, rx: 2, fill: C.ours }, g); V.text(g, 177, lgY, "per layer (derivative)", { "font-size": 11.5 });
+      V.svg("rect", { x: 0, y: lgY - 9, width: 10, height: 10, rx: 2, fill: C.base }, g); V.text(g, 15, lgY, "4-layer groups (roll-outs)", { "font-size": 11.5 });
+      V.svg("rect", { x: 162, y: lgY - 9, width: 10, height: 10, rx: 2, fill: C.ours }, g); V.text(g, 177, lgY, "TASA, per layer", { "font-size": 11.5 });
       const gy = V.scale(0, 0.012, chartH - rb, rt);
       [0, 0.004, 0.008, 0.012].forEach((t) => {
         V.svg("line", { x1: rl, x2: rightW - rr, y1: gy(t), y2: gy(t), class: "grid", "stroke-width": 1 }, g);
@@ -328,7 +328,7 @@
         const cx0 = rl + slot * (i + 0.5);
         const red = 1 - r.layer / r.grouped;
         const redTag = red > 0.02 ? `−${Math.round(red * 100)}%` : "tie";
-        const bars = [[r.grouped, C.base, "4-layer groups (TASA)", r.prospGrouped], [r.layer, C.ours, "per layer (derivative)", r.prospLayer]];
+        const bars = [[r.grouped, C.base, "4-layer groups (roll-outs)", r.prospGrouped], [r.layer, C.ours, "TASA, per layer", r.prospLayer]];
         bars.forEach(([v, col, lab, pv], j) => {
           const x0 = cx0 - bw - 1 + j * (bw + 2);
           V.bar(g, x0, gy(v), bw, gy(0) - gy(v), col, 4, tag("y", 2 + i * 2 + j));
@@ -401,14 +401,14 @@
       { lv: "Rung 1", short: "Weight error", name: "Weight error (a statistical proxy)",
         sees: "How much each layer's weights change when quantized, e.g. activation-weighted diagonal Hessian sensitivity.",
         misses: "How the error rolls once it is written into the memory.",
-        data: "Its rank correlation with the true accumulated error is only −0.07; at the same 18.76 GB, allocating by it leaves 1.65× TASA's error.",
+        data: "Its rank correlation with the true accumulated error is only −0.07; at the same 18.76 GB, allocating by it leaves 1.65× the error of allocating by the trajectory.",
         verdict: ["fail", "fails"] },
       { lv: "Rung 2", short: "Single-step output error", name: "Single-step output error (≈ teacher forcing)",
         sees: "How far the next-token distribution moves after compression, with a clean predecessor at every step.",
         misses: "The amplification as the memory carries the error forward.",
-        data: "Ties TASA at the deployed 18.76 GB budget (0.97–1.004×); at the tighter 16.5 GB, TASA is about 10% better.",
+        data: "Ties the trajectory score at the deployed 18.76 GB budget (0.97–1.004×); at the tighter 16.5 GB, the trajectory score is about 10% better.",
         verdict: ["mid", "partly enough"] },
-      { lv: "Rung 3", short: "Trajectory-accumulated error", name: "Trajectory-accumulated output error (TASA / derivative)",
+      { lv: "Rung 3", short: "Trajectory-accumulated error", name: "Trajectory-accumulated output error (TASA)",
         sees: "The 6–7× amplification through the memory; 82% of the error arrives via the memory.",
         misses: "The tokens are fixed during evaluation, so it cannot see one word changing the whole line of reasoning that follows.",
         data: "1.65× lower error than weight statistics at equal bytes; one derivative along the trajectory computes it, and truncating that to one step falls back to rung 2.",

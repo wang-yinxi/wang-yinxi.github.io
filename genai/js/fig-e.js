@@ -1,4 +1,4 @@
-/* Figures 9, 11, 13 and 15: teacher forcing vs free running, TASA one candidate at a time, one backward sweep that
+/* Figures 9, 11, 13 and 15: teacher forcing vs free running, roll-outs one candidate at a time, one backward sweep that
    scores every candidate, and the layouts side by side. Numbers come from window.D; anything drawn for intuition only
    is labeled schematic. */
 (function () {
@@ -21,7 +21,7 @@
   const widthOf = (body, max) => Math.max(300, Math.min(body.clientWidth || max, max));
   const EASE = "cubic-bezier(.22,.8,.26,1)";
   const OP = { 4: 0.13, 6: 0.42, 8: 0.82 };       // ink intensity by bit width
-  const OPB = { 4: 0.18, 6: 0.5, 8: 0.92 };       // the ours-blue family (per-layer derivative)
+  const OPB = { 4: 0.18, 6: 0.5, 8: 0.92 };       // the ours-blue family (TASA, per layer)
   const bitsFill = (bits, blue) => (blue ? { fill: V.color.ours, op: OPB[bits] } : { fill: V.color.fg, op: OP[bits] });
   const anim = (el, frames, opts) => (el && el.animate && !V.reduced() ? el.animate(frames, { easing: EASE, fill: "backwards", ...opts }) : null);
   const cancel = (el) => { if (el && el.getAnimations) el.getAnimations().forEach((a) => a.cancel()); };
@@ -165,7 +165,7 @@
     else { hideAll(); V.onVisible(body, () => { if (live()) play(); }); }
   });
 
-  /* ================================================================ Figure 11: TASA, one candidate at a time */
+  /* ================================================================ Figure 11: roll-outs, one candidate at a time */
   V.register("fig-tasa", (body, s) => {
     const W = widthOf(body, 960), compact = W < 600;
     const gen = (s.gen = (s.gen || 0) + 1);
@@ -177,7 +177,7 @@
     const out = V.el("div", { class: "readout" }, body);
     const setOut = (k, mins, phase) => {
       out.innerHTML = phase === "done"
-        ? `<span class="fe-count">96 / 96</span> roll-outs · <span class="fe-count">${total.toFixed(1)}</span> GPU-minutes (measured total) · knapsack at 16.5 GB → TASA's layout`
+        ? `<span class="fe-count">96 / 96</span> roll-outs · <span class="fe-count">${total.toFixed(1)}</span> GPU-minutes (measured total) · knapsack at 16.5 GB → the roll-out layout`
         : `Roll-out <span class="fe-count">${String(k).padStart(2, " ")} / 96</span> &nbsp;·&nbsp; <span class="fe-count">${mins.toFixed(1)}</span> GPU-minutes`;
     };
     const gut = compact ? 44 : 112, gx0 = gut, gw = W - gut - (compact ? 4 : 10);
@@ -187,7 +187,7 @@
     const gridBottom = rowY(1, 2) + ch;
     const budY = gridBottom + 34, stripY = budY + 52, sb = compact ? 10 : 13;
     const H = stripY + 2 * sb + 2 + 34;
-    const svg = V.canvas(body, W, H, "TASA scores 96 candidates one at a time, then a knapsack chooses the layout");
+    const svg = V.canvas(body, W, H, "Roll-outs score 96 candidates one at a time, then a knapsack chooses the layout");
     // column header
     V.text(svg, gx0, 16, "layers 0–3", { class: "muted", "font-size": 11 });
     V.text(svg, gx0 + gw, 16, "layers 60–63", { class: "muted", "font-size": 11, "text-anchor": "end" });
@@ -212,7 +212,7 @@
     const budFill = V.svg("rect", { x: gx0, y: budY, width: 0, height: 12, rx: 6, fill: C.fg1, opacity: 0.75 }, svg);
     const budLab = V.text(svg, gx0 + gw, budY - 6, "knapsack: least total error that fits 16.5 GB", { class: "muted", "font-size": 11.5, "text-anchor": "end", opacity: 0 });
     // the resulting 64-layer strip
-    V.text(svg, gx0 - 8, stripY + sb * 0.8, compact ? "layout" : "TASA's layout", { class: "muted", "font-size": 11.5, "text-anchor": "end" });
+    V.text(svg, gx0 - 8, stripY + sb * 0.8, compact ? "layout" : "roll-out layout", { class: "muted", "font-size": 11.5, "text-anchor": "end" });
     const sp = gw / 64, strip = [];
     for (let L = 0; L < 64; L++) for (let b = 0; b < 2; b++) {
       const bt = map[L][b], f = bitsFill(bt, false);
@@ -285,199 +285,319 @@
   });
 
   /* ================================================================ Figure 13: one backward sweep scores everything */
+  /* The unrolled model (tokens × layer groups) on an SVG, particles and glows on a canvas laid exactly over it, and the
+     96 accumulators (32 units × 4/6/8 bits) whose final fills are the real sensitivities in D.bpttScores. */
   V.register("fig-bptt", (body, s) => {
     const W = widthOf(body, 960), compact = W < 600;
     const gen = (s.gen = (s.gen || 0) + 1);
     const live = () => gen === s.gen;
-    const C = V.color;
+    const C = V.color, B = D.bpttScores;
     s.mode = s.mode || "full";
     const target = () => (s.mode === "full" ? D.maps16.tasa_16_5 : D.maps16.single_16_5);
+    const scores = () => (s.mode === "full" ? B.full : B.oneStep);
+
     const ctr = V.controls(body);
     V.el("span", { style: "color:var(--fg3)" }, ctr, "Truncation");
     V.segmented(ctr, [["one", "1 step"], ["full", "256 steps (full)"]], s.mode, (k) => { if (k !== s.mode) { s.mode = k; rerun(); } }, "Truncation");
     replayBtn(ctr, () => play(true));
+    const phase = V.el("span", { class: "fe-note", style: "margin-left:auto" }, ctr, "");
 
-    const K = compact ? 12 : 22;
-    const pad = compact ? 14 : 36;
-    const nx = (i) => pad + (W - 2 * pad) * i / (K - 1);
-    const ny = compact ? 76 : 62;
-    const gridTop = compact ? 166 : 158;
-    const gpitch = compact ? (W - 2 * pad + 4) / 16 : 23, gcw = gpitch - 4, gch = compact ? 9 : 11, grp = gch + 3;
-    const gridH = 6 * grp + 6;
-    const roY = compact ? gridTop + gridH + 30 : gridTop;               // readouts
-    const stripLabY = compact ? roY + 3 * 40 + 14 : gridTop + gridH + 50;
-    const stripY = stripLabY + (compact ? 28 : 12), sb = compact ? 11 : 15;
-    const H = stripY + 2 * sb + 2 + 28;
-    const svg = V.canvas(body, W, H, "One forward pass and one backward sweep along a real trajectory score all 96 candidates");
-    const defs = V.svg("defs", {}, svg);
-    defs.innerHTML = `<filter id="bptt-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-    const arrBack = marker(svg, "bptt-arr", C.gdn);
+    /* ---------------- geometry */
+    const NC = compact ? 9 : 16, NG = 16;
+    const gx0 = compact ? 30 : 60, gRight = compact ? W - 56 : Math.round(W * 0.56);
+    const dx = (gRight - gx0) / (NC - 1 + 1.6);           // room for the "… 256" hint
+    const cx = (j) => gx0 + j * dx;
+    const lossY = 30, top = 62, pitch = compact ? 15 : 21;
+    const ry = (g) => top + (NG - 1 - g) * pitch;           // g = 0 (input side) at the bottom
+    const graphBottom = ry(0);
+    const ax0 = compact ? 40 : gRight + 104, ax1 = compact ? W - 4 : W - 38;
+    const acw = (ax1 - ax0 - 8) / 3;
+    const accTop = compact ? graphBottom + 84 : top;
+    const accPitch = compact ? 18 : pitch;
+    const ay = (g) => (compact ? accTop + (NG - 1 - g) * accPitch : ry(g));
+    const rowH = compact ? 7 : 8;
+    const unitY = (g, band) => ay(g) + (band === 0 ? -rowH - 0.5 : 0.5);   // mixer above, MLP below
+    const accBottom = ay(0) + rowH + 4;
+    const stripLabY = (compact ? accBottom : graphBottom) + 54, stripY = stripLabY + (compact ? 26 : 12), sb = compact ? 11 : 14;
+    const sx0 = compact ? 4 : gx0 - 16, sx1 = ax1, sp = (sx1 - sx0) / 64;
+    const H = stripY + 2 * sb + 2 + 26;
 
-    V.text(svg, pad, 18, "one real trajectory, generated tokens fixed", { class: "muted", "font-size": 12 });
-    V.text(svg, pad - 6, ny - 16, "earlier", { class: "faint", "font-size": 11 });
-    V.text(svg, W - pad + 6, ny - 16, "later", { class: "faint", "font-size": 11, "text-anchor": "end" });
-    // chain
-    for (let i = 1; i < K; i++) V.svg("line", { x1: nx(i - 1) + 7, x2: nx(i) - 7, y1: ny, y2: ny, stroke: C.fg5, "stroke-width": 1.2 }, svg);
-    const nodes = [], rings = [];
-    for (let i = 0; i < K; i++) {
-      rings.push(V.svg("circle", { cx: nx(i), cy: ny, r: 10.5, fill: "none", stroke: C.gdn, "stroke-width": 1.6, opacity: 0, style: "transform-box:fill-box;transform-origin:center" }, svg));
-      nodes.push(V.svg("circle", { cx: nx(i), cy: ny, r: 6, fill: C.bg, stroke: C.fg3, "stroke-width": 1.4, style: "transform-box:fill-box;transform-origin:center" }, svg));
-    }
-    // backward paths: one long sweep (full) or one-hop arcs (truncated)
-    const depth = compact ? 52 : 64;
-    const sweep = V.svg("path", { d: `M ${nx(K - 1)} ${ny + 10} C ${nx(K - 1) - (W * 0.18)} ${ny + depth}, ${nx(0) + W * 0.18} ${ny + depth}, ${nx(0)} ${ny + 12}`,
-      fill: "none", stroke: C.gdn, "stroke-width": 2.4, "stroke-linecap": "round", filter: "url(#bptt-glow)", "marker-end": arrBack, opacity: 0 }, svg);
-    const hops = [];
-    for (let i = K - 1; i > 0; i--) {
-      const a = nx(i), b = nx(i - 1), m = (a + b) / 2;
-      hops.push(V.svg("path", { d: `M ${a - 2} ${ny + 9} Q ${m} ${ny + 26} ${b + 4} ${ny + 10}`, fill: "none", stroke: C.gdn, "stroke-width": 1.6, "marker-end": arrBack, opacity: 0 }, svg));
-    }
-    const fwdDot = V.svg("circle", { cx: nx(0), cy: ny, r: 5, fill: C.ours, filter: "url(#bptt-glow)", opacity: 0 }, svg);
-    const backDot = V.svg("circle", { cx: nx(K - 1), cy: ny + 10, r: 5, fill: C.gdn, filter: "url(#bptt-glow)", opacity: 0 }, svg);
-    const phaseLab = compact ? V.text(svg, pad, 36, "", { class: "muted", "font-size": 12 }) : V.text(svg, W - pad, 18, "", { class: "muted", "font-size": 12, "text-anchor": "end" });
-
-    // candidate grid: all 96 at once
-    const gx0 = pad;
-    V.text(svg, gx0, gridTop - 10, "all 96 candidates (16 groups × mixer / MLP × 4 / 6 / 8 bits)", { class: "muted", "font-size": 11.5 });
-    const gcells = [];
-    for (let b = 0; b < 2; b++) for (let p = 0; p < 3; p++) for (let g = 0; g < 16; g++) {
-      const x = gx0 + g * gpitch, y = gridTop + (b * 3 + p) * grp + b * 6;
-      gcells.push(V.svg("rect", { x, y, width: gcw, height: gch, rx: 2, fill: C.gdn, "fill-opacity": 0, stroke: C.rule, "stroke-width": 0.8 }, svg));
-    }
-    const gridCount = V.text(svg, gx0, gridTop + gridH + 16, "", { class: "muted", "font-size": 11.5 });
-    V.hover(V.svg("rect", { x: gx0, y: gridTop, width: 16 * gpitch, height: gridH, fill: "transparent" }, svg),
-      "<b>All 96 candidates</b><br>scored together by the same backward sweep<br><span class=\"k\">no per-candidate roll-outs</span>");
-
-    // readouts
-    const ro = [
+    const wrap = V.el("div", { style: `position:relative;width:${W}px;max-width:100%` }, body);
+    const svg = V.canvas(wrap, W, H, "The unrolled model: a forward pass, a backward sweep, and the sensitivities it accumulates");
+    const cv = V.el("canvas", { style: `position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none` }, wrap);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ro = V.el("div", { class: "controls", style: "margin-top:6px;gap:8px 28px" }, body);
+    const roItems = [
       ["ρ ≥ 0.98", "ranking vs individually rolled runs"],
       [`${Math.round(D.derivative.memoryTerm * 100)}%`, "of the error travels through the memory"],
-      [`${Math.round(D.derivative.cost.derivFlat)} vs ${Math.round(D.derivative.cost.tasaSeqTotal)}`, "GPU-minutes: derivative vs roll-outs"]
-    ];
-    const roX = compact ? pad : gx0 + 16 * gpitch + 56;
-    const roEls = ro.map(([big, small], i) => {
-      const y = roY + (compact ? i * 40 + 18 : i * 34 + 20);
-      const g = V.svg("g", { opacity: 0 }, svg);
-      V.text(g, roX, y, big, { class: "mono", "font-size": compact ? 18 : 19, "font-weight": 500 });
-      V.text(g, roX + (compact ? 112 : 126), y - 1, small, { class: "muted", "font-size": 12 });
-      return g;
-    });
+      [`${Math.round(D.derivative.cost.derivFlat)} vs ${Math.round(D.derivative.cost.tasaSeqTotal)}`, "GPU-minutes, derivative vs roll-outs"]
+    ].map(([big, small]) => V.el("span", { style: "display:inline-flex;align-items:baseline;gap:8px;opacity:0" }, ro,
+      `<span class="fe-count" style="font-size:19px">${big}</span><span class="fe-note">${small}</span>`));
 
-    // layout strip (2 bands × 64 layers)
-    const sp = (W - 2 * pad) / 64;
-    V.text(svg, pad, stripLabY, "layout chosen at 16.5 GB", { class: "muted", "font-size": 11.5 });
-    const matchLab = compact ? V.text(svg, pad, stripLabY + 17, "", { class: "fe-match" }) : V.text(svg, W - pad, stripLabY, "", { class: "fe-match", "text-anchor": "end" });
-    if (!s.cur) s.cur = null;
+    /* ---------------- static graph */
+    V.text(svg, gx0 - 8, 12, "error at each token", { class: "muted", "font-size": 11.5 });
+    if (!compact) {
+      V.text(svg, gx0 - 14, ry(NG - 1) + 4, "output", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+      V.text(svg, gx0 - 14, ry(0) + 4, "input", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+    }
+    V.text(svg, gx0, graphBottom + 22, compact ? "tokens →" : "tokens of one real trajectory →", { class: "muted", "font-size": 11.5 });
+    const memLinks = [], vLinks = [];
+    for (let g = 0; g < NG; g++) {
+      memLinks.push(V.svg("line", { x1: cx(0), x2: cx(NC - 1) + dx * 0.9, y1: ry(g), y2: ry(g), stroke: C.gdn, "stroke-width": 1, opacity: 0.32 }, svg));
+    }
+    for (let j = 0; j < NC; j++) vLinks.push(V.svg("line", { x1: cx(j), x2: cx(j), y1: ry(NG - 1) - 10, y2: ry(0), stroke: C.fg5, "stroke-width": 1, opacity: 0.45 }, svg));
+    const hintX = cx(NC - 1) + dx * 1.05;
+    V.text(svg, hintX, ry(8) + 4, "… 256", { class: "muted", "font-size": 12 });
+    const nodes = [];
+    for (let j = 0; j < NC; j++) for (let g = 0; g < NG; g++) {
+      nodes.push({ j, g, el: V.svg("circle", { cx: cx(j), cy: ry(g), r: compact ? 2.2 : 2.7, fill: C.bg, stroke: C.fg5, "stroke-width": 1 }, svg) });
+    }
+    const losses = [];
+    for (let j = 0; j < NC; j++) {
+      const x = cx(j);
+      const tri = V.svg("path", { d: `M ${x - 4} ${lossY - 3} L ${x + 4} ${lossY - 3} L ${x} ${lossY + 4} Z`, fill: C.gdn, opacity: 0.35 }, svg);
+      losses.push(tri);
+      V.hover(V.svg("rect", { x: x - 8, y: lossY - 10, width: 16, height: 18, fill: "transparent" }, svg), `<b>Error at token ${j + 1}</b><br>KL to the original model at this position; its gradient starts here`);
+    }
+    // the knob's visible difference also lives in the static links: memory links fade in one-step mode
+    const setLinkMode = () => memLinks.forEach((l) => l.setAttribute("opacity", s.mode === "full" ? 0.32 : 0.12));
+    setLinkMode();
+
+    /* ---------------- accumulators */
+    V.text(svg, ax0, compact ? accTop - 30 : 12, "sensitivity of every unit at every precision", { "font-size": 12, "font-weight": 600 });
+    [4, 6, 8].forEach((b, k) => V.text(svg, ax0 + k * (acw + 4) + acw / 2, compact ? accTop - 14 : top - 18, `${b}-bit`, { class: "muted", "font-size": 11, "text-anchor": "middle" }));
+    if (!compact) V.text(svg, W - 4, 12, "log scale", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+    const LMIN = Math.log10(5e-9), LMAX = Math.log10(2e-3);
+    const fracOf = (v) => V.clamp((Math.log10(v) - LMIN) / (LMAX - LMIN), 0, 1);
+    const acc = [];   // [unitIndex][bitIndex] = {bg, fill, v}
+    B.units.forEach((name, u) => {
+      const g = Math.floor(u / 2), band = u % 2, y = unitY(g, band);
+      if (band === 0) V.text(svg, compact ? ax0 - 8 : ax1 + 8, ay(g) + 3.5, name.slice(0, 3), { class: "muted", "font-size": compact ? 10 : 10.5, "text-anchor": compact ? "end" : "start" });
+      acc[u] = [0, 1, 2].map((k) => {
+        const x = ax0 + k * (acw + 4);
+        const bg = V.svg("rect", { x, y, width: acw, height: rowH, rx: 2, fill: C.bg2, stroke: "none" }, svg);
+        const fill = V.svg("rect", { x, y, width: 0, height: rowH, rx: 2, fill: C.gdn, opacity: 0.85 }, svg);
+        const ol = V.svg("rect", { x: x - 0.75, y: y - 0.75, width: acw + 1.5, height: rowH + 1.5, rx: 2.5, fill: "none", stroke: "none" }, svg);
+        V.hover(V.svg("rect", { x, y: y - 0.5, width: acw, height: rowH + 1, fill: "transparent" }, svg), () => {
+          const v = scores()[u][k];
+          return `<b>${name}</b> · ${[4, 6, 8][k]}-bit<br>sensitivity <span class="mono">${v.toExponential(2)}</span><br><span class="k">mean Gauss–Newton KL per position, 4 histories · ${s.mode === "full" ? "full sweep" : "one-step sweep"}</span>`;
+        });
+        return { bg, fill, ol, x };
+      });
+    });
+    if (!compact) {
+      const lg = V.svg("g", {}, svg);
+      V.text(lg, ax1 + 8, ay(NG - 1) - rowH - 8, "group", { class: "faint", "font-size": 10 });
+    }
+
+    /* ---------------- layout strip */
+    V.text(svg, sx0, stripLabY, "layout chosen at 16.5 GB", { class: "muted", "font-size": 11.5 });
+    const matchLab = compact ? V.text(svg, sx0, stripLabY + 17, "", { class: "fe-match" }) : V.text(svg, sx1, stripLabY, "", { class: "fe-match", "text-anchor": "end" });
     const strip = [];
     for (let L = 0; L < 64; L++) for (let b = 0; b < 2; b++) {
-      const r = V.svg("rect", { x: pad + L * sp + 0.5, y: stripY + b * (sb + 2), width: sp - 1, height: sb, rx: 1.5, fill: C.fg, "fill-opacity": 0.05 }, svg);
+      const r = V.svg("rect", { x: sx0 + L * sp + 0.5, y: stripY + b * (sb + 2), width: sp - 1, height: sb, rx: 1.5, fill: C.fg, "fill-opacity": 0.05 }, svg);
       strip.push({ L, b, r, bits: null });
-      V.hover(r, () => {
-        const v = s.cur ? s.cur[L][b] : null;
-        return `<b>Layer ${L}</b> · ${b ? "MLP" : "mixer"}${v ? ` · ${v}-bit` : ""}<br><span class="k">${s.mode === "full" ? "full sweep = TASA's layout" : "1-step sweep = single-step rule"}</span>`;
+      V.hover(r, () => { const v = s.cur ? s.cur[L][b] : null; return `<b>Layer ${L}</b> · ${b ? "MLP" : "mixer"}${v ? ` · ${v}-bit` : ""}`; });
+    }
+    [0, 16, 32, 48, 63].forEach((L) => V.text(svg, L === 0 ? sx0 : sx0 + (L + 0.5) * sp, stripY + 2 * sb + 18, L === 0 ? "layer 0" : String(L), { class: "muted", "font-size": 11, "text-anchor": L === 0 ? "start" : "middle" }));
+
+    /* ---------------- state setters */
+    const matchText = () => (s.mode === "full" ? "= roll-out layout (exact match, 4/5 budgets)" : "= single-step rule (exact match, 4/4 budgets)");
+    const chosenK = (u) => [4, 6, 8].indexOf(target()[Math.floor(u / 2) * 4][u % 2]);
+    function setAcc(p) {    // p(g) in [0,1]
+      acc.forEach((row, u) => row.forEach((c, k) => c.fill.setAttribute("width", Math.max(0, acw * fracOf(scores()[u][k]) * p(Math.floor(u / 2))))));
+    }
+    function setChoice(on) {
+      acc.forEach((row, u) => {
+        const ck = chosenK(u);
+        row.forEach((c, k) => {
+          const ch = on && k === ck;
+          c.ol.setAttribute("stroke", ch ? C.fg : "none"); c.ol.setAttribute("stroke-width", ch ? 1.4 : 0);
+          c.fill.setAttribute("opacity", on && !ch ? 0.4 : 0.85);
+        });
       });
     }
-    [0, 16, 32, 48, 63].forEach((L) => V.text(svg, L === 0 ? pad : pad + (L + 0.5) * sp, stripY + 2 * sb + 18, L === 0 ? "layer 0" : String(L), { class: "muted", "font-size": 11, "text-anchor": L === 0 ? "start" : "middle" }));
-
-    const matchText = () => (s.mode === "full" ? "= TASA (exact match, 4/5 budgets)" : "= single-step rule (exact match, 4/4 budgets)");
     function setStrip(map, animate) {
-      strip.forEach((c, i) => {
+      strip.forEach((c) => {
         const v = map[c.L][c.b], f = bitsFill(v, false), changed = c.bits !== null && c.bits !== v;
         const apply = () => { c.r.setAttribute("fill", f.fill); c.r.setAttribute("fill-opacity", f.op); };
         if (!animate) { apply(); c.bits = v; return; }
-        const delay = c.L * 14;
+        const t0 = c.L * 12;
+        // settle like the hero: a few quick flickers, then the final value
+        [0, 70, 140].forEach((dt, k) => setTimeout(() => { if (live()) { c.r.setAttribute("fill", C.fg); c.r.setAttribute("fill-opacity", [0.3, 0.6, 0.15][(c.L + k) % 3]); } }, t0 + dt));
         setTimeout(() => {
           if (!live()) return;
           apply();
           if (changed) anim(c.r, [{ fill: C.gdn, fillOpacity: 0.95 }, { fill: f.fill, fillOpacity: f.op }], { duration: 900, fill: "none" });
-          else if (c.bits === null) anim(c.r, [{ opacity: 0 }, { opacity: 1 }], { duration: 380 });
-        }, V.reduced() ? 0 : delay);
+        }, t0 + 210);
         c.bits = v;
       });
       s.cur = map;
     }
+    const showRo = (animate) => roItems.forEach((el, i) => {
+      if (el.style.opacity === "1") return;
+      el.style.opacity = "1";
+      if (animate) anim(el, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: i * 120 });
+    });
     function finalState() {
-      nodes.forEach((n) => { n.setAttribute("fill", C.ours); n.setAttribute("fill-opacity", 0.85); n.setAttribute("stroke", C.ours); });
-      rings.forEach((r) => r.setAttribute("opacity", s.mode === "full" ? 0.55 : 0.3));
-      sweep.setAttribute("opacity", s.mode === "full" ? 1 : 0);
-      hops.forEach((h) => h.setAttribute("opacity", s.mode === "full" ? 0 : 0.9));
-      gcells.forEach((c) => c.setAttribute("fill-opacity", 0.55));
-      gridCount.textContent = "96 / 96 scored by one backward sweep";
-      roEls.forEach((g) => g.setAttribute("opacity", 1));
-      setStrip(target(), false);
-      matchLab.textContent = matchText();
-      phaseLab.textContent = s.mode === "full" ? "backward through time: full trajectory" : "backward through time: one step";
+      nodes.forEach((n) => { n.el.setAttribute("fill", C.ours); n.el.setAttribute("stroke", C.ours); });
+      losses.forEach((t) => t.setAttribute("opacity", 0.9));
+      setLinkMode();
+      setAcc(() => 1); setChoice(true); setStrip(target(), false);
+      matchLab.textContent = matchText(); showRo(false);
+      phase.textContent = s.mode === "full" ? "gradients flowed back through the memory" : "gradients stayed within one step";
     }
-    async function forward(ok) {
-      phaseLab.textContent = "forward pass";
-      fwdDot.setAttribute("opacity", 1);
-      await new Promise((r) => V.tween(0, 1, 1150, (t) => {
-        if (!ok()) return; t = V.clamp(t, 0, 1);
-        const x = nx(0) + (nx(K - 1) - nx(0)) * t;
-        fwdDot.setAttribute("cx", x);
-        nodes.forEach((n, i) => { if (nx(i) <= x + 1 && n.getAttribute("fill") !== C.ours) { n.setAttribute("fill", C.ours); n.setAttribute("fill-opacity", 0.85); n.setAttribute("stroke", C.ours); anim(n, [{ transform: "scale(1.5)" }, { transform: "none" }], { duration: 380 }); } });
-      }, r));
-      fwdDot.setAttribute("opacity", 0);
+
+    /* ---------------- canvas particles */
+    const amber = () => C.gdn, blue = () => C.ours;
+    let raf = 0;
+    const clear = () => ctx.clearRect(0, 0, W, H);
+    function glow(x, y, r, color, a) {
+      ctx.globalAlpha = a; ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
-    async function backward(ok) {
-      rings.forEach((r) => r.setAttribute("opacity", 0));
-      gcells.forEach((c) => c.setAttribute("fill-opacity", 0));
-      gridCount.textContent = "";
-      if (s.mode === "full") {
-        phaseLab.textContent = "backward through time: full trajectory";
-        hops.forEach((h) => h.setAttribute("opacity", 0));
-        const len = sweep.getTotalLength();
-        sweep.setAttribute("opacity", 1);
-        sweep.style.strokeDasharray = `${len}`;
-        sweep.setAttribute("marker-end", "");
-        backDot.setAttribute("opacity", 1);
-        await new Promise((r) => V.tween(0, 1, 1500, (t) => {
-          if (!ok()) return; t = V.clamp(t, 0, 1);
-          sweep.style.strokeDashoffset = `${len * (1 - t)}`;
-          const pt = sweep.getPointAtLength(len * t);
-          backDot.setAttribute("cx", pt.x); backDot.setAttribute("cy", pt.y);
-          rings.forEach((rg, i) => { if (nx(i) >= pt.x - 2 && rg.getAttribute("opacity") === "0") { rg.setAttribute("opacity", 0.55); anim(rg, [{ transform: "scale(.5)", opacity: 0 }, { transform: "none", opacity: 0.55 }], { duration: 420, fill: "none" }); } });
-          gcells.forEach((c) => c.setAttribute("fill-opacity", 0.55 * t));
-          gridCount.textContent = `${Math.round(96 * t)} / 96 scored, all at once`;
-        }, r));
-        sweep.style.strokeDasharray = ""; sweep.style.strokeDashoffset = ""; sweep.setAttribute("marker-end", arrBack);
-        backDot.setAttribute("opacity", 0);
-      } else {
-        phaseLab.textContent = "backward through time: one step";
-        sweep.setAttribute("opacity", 0);
-        hops.forEach((h, i) => { h.setAttribute("opacity", 0.9); anim(h, [{ opacity: 0 }, { opacity: 0.9 }], { duration: 500, delay: i * 18 }); });
-        await new Promise((r) => V.tween(0, 1, 700, (t) => {
-          if (!ok()) return; t = V.clamp(t, 0, 1);
-          gcells.forEach((c) => c.setAttribute("fill-opacity", 0.55 * t));
-          rings.forEach((rg) => rg.setAttribute("opacity", 0.3 * t));
-        }, r));
-      }
-      gridCount.textContent = "96 / 96 scored by one backward sweep";
+    function fade(k) {
+      ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(0,0,0,${k})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+    function forward(ok) {
+      phase.textContent = "forward pass";
+      const dur = 1500, colStep = dur * 0.62 / NC, rowStep = (dur * 0.38) / NG;
+      const lit = new Set();
+      return new Promise((res) => {
+        const t0 = performance.now();
+        const tick = (now) => {
+          if (!ok()) { clear(); return res(); }
+          const t = now - t0;
+          fade(0.16);
+          ctx.save();
+          nodes.forEach((n, idx) => {
+            const tn = n.j * colStep + n.g * rowStep;
+            if (t >= tn) {
+              if (!lit.has(idx)) { lit.add(idx); n.el.setAttribute("fill", C.ours); n.el.setAttribute("stroke", C.ours); }
+              const age = t - tn;
+              if (age < 380) glow(cx(n.j), ry(n.g), 2.6, blue(), 0.9 * (1 - age / 380));
+            }
+          });
+          ctx.restore();
+          if (t < dur + 400) raf = requestAnimationFrame(tick); else { clear(); res(); }
+        };
+        raf = requestAnimationFrame(tick);
+      });
+    }
+    function backward(ok) {
+      const full = s.mode === "full";
+      phase.textContent = full ? "backward: every error flows down and back through the memory" : "backward, truncated: each error stays within its own step";
+      setLinkMode();
+      const dur = 2900, emitUntil = 1900, wave = 150;
+      const vSpeed = compact ? 150 : 210, hSpeed = compact ? 95 : 130;
+      const parts = [], pipes = [];
+      const flow = new Array(NG).fill(0);
+      let lastWave = -wave;
+      const delayG = (g) => (NG - 1 - g) / (NG - 1) * 0.35 * dur;           // gradients reach the deep (top) groups first
+      return new Promise((res) => {
+        const t0 = performance.now(); let prev = t0;
+        losses.forEach((tri) => { tri.setAttribute("opacity", 0.9); anim(tri, [{ transform: "scale(1.8)", opacity: 0.4 }, { transform: "none", opacity: 0.9 }], { duration: 600, fill: "none" }); tri.style.transformBox = "fill-box"; tri.style.transformOrigin = "center"; });
+        const tick = (now) => {
+          if (!ok()) { clear(); return res(); }
+          const t = now - t0, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+          // emit a wave of gradients from every loss marker at once
+          if (t < emitUntil && t - lastWave >= wave) {
+            lastWave = t;
+            for (let j = 0; j < NC; j++) parts.push({ k: "down", j, x: cx(j) + (Math.random() - 0.5) * 1.5, y: lossY + 4, nextG: NG - 1, a: 1 });
+          }
+          fade(full ? 0.2 : 0.26);
+          ctx.save();
+          for (let i = parts.length - 1; i >= 0; i--) {
+            const p = parts[i];
+            if (p.k === "down") {
+              p.y += vSpeed * dt;
+              while (p.nextG >= 0 && p.y >= ry(p.nextG)) {
+                const g = p.nextG;
+                flow[g] += 1;
+                if (full) {
+                  if (Math.random() < 0.42 && p.j > 0) {
+                    const hops = 1 + Math.floor(Math.random() * Math.min(p.j, 9));
+                    parts.push({ k: "back", g, x: cx(p.j), y: ry(g), stopX: cx(p.j - hops), a: 0.95, d0: cx(p.j) });
+                  }
+                } else if (Math.random() < 0.3 && p.j > 0) {
+                  parts.push({ k: "back", g, x: cx(p.j), y: ry(g), stopX: cx(p.j - 1), a: 0.85, d0: cx(p.j), short: true });
+                }
+                if (!compact && Math.random() < 0.16) pipes.push({ g, x: gRight + 6, y: ry(g), a: 0.8 });
+                p.nextG -= 1;
+              }
+              if (p.nextG < 0 && p.y > ry(0) + 4) { parts.splice(i, 1); continue; }
+              glow(p.x, p.y, 1.8, amber(), 0.9);
+            } else if (p.k === "back") {
+              p.x -= hSpeed * dt * (p.short ? 0.7 : 1);
+              const dist = p.d0 - p.x;
+              p.a = (p.short ? 0.85 : 0.95) * Math.exp(-dist / (p.short ? dx * 0.9 : dx * 4.2));
+              if (p.x <= p.stopX || p.a < 0.06) { parts.splice(i, 1); continue; }
+              glow(p.x, p.y + (p.short ? Math.sin(Math.PI * dist / dx) * 5 : 0), 1.7, amber(), p.a);
+            }
+          }
+          // streams into the accumulators: one thin pipe per group
+          if (!compact) {
+            for (let i = pipes.length - 1; i >= 0; i--) {
+              const q = pipes[i];
+              q.x += 260 * dt;
+              const split = q.x > ax0 - 26;
+              const yy = split ? q.y + (q.x - (ax0 - 26)) / 26 * (i % 2 ? -4.5 : 4.5) : q.y;
+              if (q.x >= ax0 - 2) { pipes.splice(i, 1); continue; }
+              glow(q.x, yy, 1.4, amber(), 0.75);
+            }
+            ctx.shadowBlur = 0;
+            for (let g = 0; g < NG; g++) {
+              flow[g] *= 0.94;
+              const a = Math.min(0.35, flow[g] * 0.05);
+              if (a > 0.01) { ctx.globalAlpha = a; ctx.strokeStyle = amber(); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gRight + 6, ry(g)); ctx.lineTo(ax0 - 26, ry(g)); ctx.stroke(); }
+            }
+          }
+          ctx.restore();
+          // the accumulators fill all at once, deep groups slightly first
+          setAcc((g) => { const q = V.clamp((t - delayG(g)) / (dur - 500 - delayG(g)), 0, 1); return 1 - Math.pow(1 - q, 2.2); });
+          if (t < dur + 300 || parts.length) raf = requestAnimationFrame(tick); else { setAcc(() => 1); clear(); res(); }
+        };
+        raf = requestAnimationFrame(tick);
+      });
+    }
+    async function knapsackAndLayout(ok) {
+      phase.textContent = "knapsack at 16.5 GB";
+      acc.forEach((row, u) => {
+        const ck = chosenK(u);
+        row.forEach((c, k) => {
+          const ch = k === ck;
+          c.ol.setAttribute("stroke", ch ? C.fg : "none"); c.ol.setAttribute("stroke-width", ch ? 1.4 : 0);
+          if (ch) anim(c.ol, [{ strokeOpacity: 0 }, { strokeOpacity: 1 }], { duration: 420, delay: u * 14 });
+          else { c.fill.setAttribute("opacity", 0.4); anim(c.fill, [{ opacity: 0.85 }, { opacity: 0.4 }], { duration: 500 }); }
+        });
+      });
+      await sleep(650); if (!ok()) return;
+      setStrip(target(), true);
+      await sleep(64 * 12 + 260); if (!ok()) return;
+      matchLab.textContent = matchText(); anim(matchLab, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+      showRo(true);
+      phase.textContent = s.mode === "full" ? "gradients flowed back through the memory" : "gradients stayed within one step";
     }
     async function play(fromStart) {
       const my = (s.run = (s.run || 0) + 1), ok = () => live() && my === s.run;
-      [...nodes, ...rings, ...hops, ...roEls, matchLab, sweep].forEach(cancel);
+      cancelAnimationFrame(raf); clear();
+      [...losses, matchLab, ...strip.map((c) => c.r), ...acc.flat().map((c) => c.ol), ...acc.flat().map((c) => c.fill)].forEach(cancel);
+      setChoice(false); setAcc(() => 0); matchLab.textContent = "";
       if (fromStart) {
-        nodes.forEach((n) => { n.setAttribute("fill", C.bg); n.setAttribute("fill-opacity", 1); n.setAttribute("stroke", C.fg3); });
-        roEls.forEach((g) => g.setAttribute("opacity", 0));
-        sweep.setAttribute("opacity", 0); hops.forEach((h) => h.setAttribute("opacity", 0));
-        rings.forEach((r) => r.setAttribute("opacity", 0));
-        gcells.forEach((c) => c.setAttribute("fill-opacity", 0));
-        gridCount.textContent = "";
+        nodes.forEach((n) => { n.el.setAttribute("fill", C.bg); n.el.setAttribute("stroke", C.fg5); });
+        losses.forEach((t) => t.setAttribute("opacity", 0.35));
         strip.forEach((c) => { c.bits = null; c.r.setAttribute("fill", C.fg); c.r.setAttribute("fill-opacity", 0.05); });
-        matchLab.textContent = "";
+        roItems.forEach((el) => { el.style.opacity = "0"; });
         await forward(ok); if (!ok()) return;
       }
       await backward(ok); if (!ok()) return;
-      setStrip(target(), true);
-      setTimeout(() => {
-        if (!ok()) return;
-        matchLab.textContent = matchText(); anim(matchLab, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
-        roEls.forEach((g, i) => { if (g.getAttribute("opacity") !== "1") { g.setAttribute("opacity", 1); anim(g, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: i * 120 }); } });
-      }, V.reduced() ? 0 : 64 * 14 + 200);
+      await knapsackAndLayout(ok);
       s.played = true;
     }
-    function rerun() { if (V.reduced()) { finalState(); return; } matchLab.textContent = ""; play(false); }
+    function rerun() { if (V.reduced()) { finalState(); return; } play(false); }
     if (s.played || V.reduced()) finalState();
     else V.onVisible(body, () => { if (live()) play(true); });
   });
@@ -491,10 +611,10 @@
     const rows = [
       { key: "diag_16_5", name: "Weight statistics", sub: "diagonal sensitivity" },
       { key: "single_16_5", name: "Single-step rule", sub: "clean predecessor, one step" },
-      { key: "tasa_16_5", name: "TASA", sub: "four-layer groups, rolled" },
-      { key: "layer_16_5", name: "Per-layer derivative", sub: "backprop through time", blue: true }
+      { key: "tasa_16_5", name: "Roll-outs", sub: "four-layer groups, one at a time" },
+      { key: "layer_16_5", name: "TASA", sub: "per layer, backprop through time", blue: true }
     ];
-    const lgW = compact ? 0 : 178, klW = compact ? 0 : 150;
+    const lgW = compact ? 0 : 200, klW = compact ? 0 : 150;
     const mx0 = lgW, mw = W - lgW - klW - (compact ? 0 : 18);
     const sp = mw / 64, bh = compact ? 9 : 12;
     const rowH = compact ? 62 : 54, top = compact ? 36 : 40;
@@ -505,7 +625,7 @@
     const sw = (op, fill, lab) => V.el("span", { style: "display:inline-flex;align-items:center;gap:6px;font:12.5px var(--font-sans);color:var(--fg1)" }, lg,
       `<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:${fill};opacity:${op}"></span>${lab}`);
     sw(OP[4], "var(--fg)", "4-bit"); sw(OP[6], "var(--fg)", "6-bit"); sw(OP[8], "var(--fg)", "8-bit");
-    V.el("span", { style: "font:12.5px var(--font-sans);color:var(--fg3)" }, lg, "per-layer row in blue · outlined: differs from the row above");
+    V.el("span", { style: "font:12.5px var(--font-sans);color:var(--fg3)" }, lg, "TASA row in blue · outlined: differs from the row above");
     const svg = V.canvas(body, W, H, "Four 16.5 GB layouts, layer by layer, with their KL");
     if (!compact) {
       V.text(svg, W - klW + 4, top - 14, "KL (8 histories) · lower is better", { class: "muted", "font-size": 11 });
