@@ -212,7 +212,7 @@
 <p>So we let the robot run. On 200 paired LIBERO tasks, our system solved 143 and production 145: a difference of −1.0 percentage points (interval −6.7 to +4.7, p = 0.86). <strong>The robot did not notice.</strong></p>
 
 <h2 id="s-real" data-toc="On a real robot">On a real robot</h2>
-<p>In LIBERO simulation, physics pauses while the language model thinks — which is why the robot did not notice our quantization error (143 vs. 145 solved on 200 paired tasks). On a physical Unitree G1 humanoid, gravity, contact dynamics, and shoulder-actuator heat do not pause while waiting for tokens.</p>
+<p>In LIBERO simulation, physics pauses while the language model thinks, so only what the model decides matters, not how long it takes to decide: quantization did not change what the robot did (143 vs. 145 solved on 200 paired tasks), and the speedup itself could not show up as task success. On a physical Unitree G1 humanoid, gravity, contact dynamics and shoulder-actuator heat do not pause while the robot waits for tokens.</p>
 <p>Cutting inference latency by 3.2× changes more than wall-clock speed: tasks that fail in production from actuator thermal limits, stale visual feedback, or multi-second stalls become smooth, closed-loop successes.</p>
 
 <figure class="fig wide" id="fig-real-showcase">
