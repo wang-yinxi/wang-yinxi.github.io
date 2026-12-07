@@ -319,4 +319,5 @@ html[lang="en"] article li { margin: .35em 0; }
 
 /* paper page reproduced as an image (Figure 1) */
 .fig-paper img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
-.fig-paper > a { display: block; }
+.fig-paper > a { display: block; max-width: 520px; margin: 0 auto; }
+article img { max-width: 100%; height: auto; }

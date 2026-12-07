@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="css/post.css">
+<link rel="stylesheet" href="css/post.css?v=20261207b">
 </head>
 <body>
 <header class="site-header">
@@ -39,8 +39,8 @@
 <h2 id="s-wait" data-toc="The robot is waiting">The robot is waiting</h2>
 <p>We run PEAR on robot tasks. PEAR is a <strong>robot-use agent</strong>: like a computer-use agent, it observes, reasons in a chain of thought and acts, only on a robot instead of a screen. It is an open 27B reasoning model trained with reinforcement learning entirely in simulation, without demonstrations, and it goes on to use real robots.</p>
 
-<figure class="fig wide fig-paper" id="fig-pear">
-<a href="https://arxiv.org/abs/2611.18562"><picture><source srcset="assets/img/pear-paper-teaser.webp" type="image/webp"><img src="assets/img/pear-paper-teaser.jpg" width="2052" height="1726" loading="lazy" alt="First page of the PEAR paper, Training Reasoning Models in Simulation to Natively Use Real Robots: title, authors and the teaser figure showing the robot-use agent (observe, reason, act), trained with robot-use RL in simulation and deployed on a real robot, with results on LIBERO, instruction following, robustness, transfer and general capabilities."></picture></a>
+<figure class="fig fig-paper" id="fig-pear">
+<a href="https://arxiv.org/abs/2611.18562" style="display:block;max-width:520px;margin:0 auto"><picture><source srcset="assets/img/pear-paper-teaser.webp" type="image/webp"><img src="assets/img/pear-paper-teaser.jpg" width="2052" height="1726" style="display:block;width:100%;max-width:100%;height:auto" loading="lazy" alt="First page of the PEAR paper, Training Reasoning Models in Simulation to Natively Use Real Robots: title, authors and the teaser figure showing the robot-use agent (observe, reason, act), trained with robot-use RL in simulation and deployed on a real robot, with results on LIBERO, instruction following, robustness, transfer and general capabilities."></picture></a>
 <figcaption><b>Figure 1</b>PEAR, from the first page of its paper (<a href="https://arxiv.org/abs/2611.18562">Tang, Zhang, Guo et al., 2026</a>). Given a task, a description of the robot and what the cameras see, the robot-use agent observes, reasons and acts. It is trained with reinforcement learning across simulators and deployed on a real robot.</figcaption></figure>
 
 <p>In the tasks we serve, each turn it thinks at length, writes a few lines of robot code, looks at the camera once the code has run, and thinks again. A median task takes ten minutes. For <span class="num">98%</span> of that time the model is generating, and <span class="num">96%</span> of what it generates is reasoning. Most of the time, the robot is standing still.</p>
@@ -290,14 +290,14 @@
 </article>
 </main>
 
-<script src="js/data.js"></script>
-<script src="js/common.js"></script>
-<script src="js/hero.js"></script>
-<script src="js/fig-a.js"></script>
-<script src="js/fig-b.js"></script>
-<script src="js/fig-c.js"></script>
-<script src="js/fig-d.js"></script>
-<script src="js/fig-e.js"></script>
-<script src="js/real-videos.js"></script>
+<script src="js/data.js?v=20261207b"></script>
+<script src="js/common.js?v=20261207b"></script>
+<script src="js/hero.js?v=20261207b"></script>
+<script src="js/fig-a.js?v=20261207b"></script>
+<script src="js/fig-b.js?v=20261207b"></script>
+<script src="js/fig-c.js?v=20261207b"></script>
+<script src="js/fig-d.js?v=20261207b"></script>
+<script src="js/fig-e.js?v=20261207b"></script>
+<script src="js/real-videos.js?v=20261207b"></script>
 </body>
 </html>
