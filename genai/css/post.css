@@ -316,3 +316,7 @@ html[lang="en"] article li { margin: .35em 0; }
 #fig-real-showcase .seg button.active, #fig-real-showcase .seg button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
 .rv-outcomes { flex-wrap: wrap; }
 .rv-outcomes .pill { white-space: nowrap; }
+
+/* paper page reproduced as an image (Figure 1) */
+.fig-paper img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+.fig-paper > a { display: block; }
