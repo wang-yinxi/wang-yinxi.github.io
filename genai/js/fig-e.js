@@ -1,13 +1,14 @@
 /* Teacher forcing vs free running (fig-tf), roll-outs one candidate at a time (fig-tasa), one backward sweep that scores
-   every candidate (fig-bptt), the layouts side by side (fig-maps), and TASA on its own (fig-tasa-iso). Numbers come from
-   window.D or from source-commented constants; anything drawn for intuition only is labeled schematic. */
+   every candidate (fig-bptt), TASA step by step (fig-tasa-steps), the layouts side by side (fig-maps), and TASA on its own
+   (fig-tasa-iso). Numbers come from window.D or from source-commented constants; anything drawn for intuition only is
+   labeled schematic. */
 (function () {
   const V = window.V, D = window.D;
   if (!V || !D) return;
 
   const css = `
-  #fig-tf .fe-note, #fig-tasa .fe-note, #fig-bptt .fe-note, #fig-maps .fe-note, #fig-tasa-iso .fe-note { font: 12.5px/1.6 var(--font-sans); color: var(--fg3); }
-  #fig-tf, #fig-tasa, #fig-bptt, #fig-maps, #fig-tasa-iso { clear: right; }
+  #fig-tf .fe-note, #fig-tasa .fe-note, #fig-bptt .fe-note, #fig-maps .fe-note, #fig-tasa-iso .fe-note, #fig-tasa-steps .fe-note { font: 12.5px/1.6 var(--font-sans); color: var(--fg3); }
+  #fig-tf, #fig-tasa, #fig-bptt, #fig-maps, #fig-tasa-iso, #fig-tasa-steps { clear: right; }
   #fig-tasa-iso .fe-count { font-family: var(--font-mono); font-size: 19px; color: var(--fg); letter-spacing: -.02em; }
   #fig-tasa-iso .fig-body > svg { margin-top: 12px; }
   .fe-replay { border: 1px solid var(--rule); background: transparent; color: var(--fg1); border-radius: 999px;
@@ -1000,7 +1001,7 @@
         { name: "Roll-outs", v: ISO.cost.rollouts, fill: C.base,
           tip: `<b>Roll-outs</b><br><span class="mono">${ISO.cost.rollouts.toFixed(2)}</span> GPU-minutes to obtain a layout<br><span class="k">96 candidates (32 four-layer units × 3 precisions), each rolled out on its own over four calibration histories</span>` },
         { name: "TASA", v: ISO.cost.tasa, fill: C.ours,
-          tip: `<b>TASA</b><br><span class="mono">${ISO.cost.tasa.toFixed(1)}</span> GPU-minutes to obtain a layout<br><span class="k">one forward pass and one backward sweep over the same four histories score every layer at every precision; same layout as the roll-outs at ${ISO.cost.same} budgets</span>` }
+          tip: `<b>TASA</b><br><span class="mono">${ISO.cost.tasa.toFixed(1)}</span> GPU-minutes to obtain a layout<br><span class="k">a forward pass and random-probe backward sweeps on the same four histories score every layer at every precision; same layout as the roll-outs at ${ISO.cost.same} budgets</span>` }
       ].map((r, i) => {
         const y = 46 + i * 22;
         V.text(g, 0, y + 10.5, r.name, { "font-size": 12 });
@@ -1064,5 +1065,607 @@
       sec.marks.forEach((m) => { m.style.opacity = "0"; });
       V.onVisible(sec.svg, () => { if (live()) sec.run(); });
     });
+  });
+
+  /* ================================================================ fig-tasa-steps: TASA, step by step */
+  // Sources (SpecPilot harness, rounds/01):
+  //  - price: bytes of one unit at 4 / 6 / 8 bits, body_cost.py PRICES (evidence/m01-trajectory-accumulated-sensitivity/
+  //    allocator), i.e. the native packed fields of the unit's two weight matrices; the shapes are those in
+  //    evidence/depth-asymmetric-body-timing-and-boundary/B3-live-tensors.json.gz. fixed: bytes not allocated (output head
+  //    754,657,280 + GDN scalars 47,185,920), body_cost.py FIXED.
+  //  - prompts: prompt tokens of the four calibration histories (tasa-gradient/README.md section 1; run1/sketch/fit-*.json).
+  //  - S: per-layer sensitivities, 128 units x [4, 6, 8] bits, four-history mean Gauss-Newton KL in nats per position, order
+  //    L00.mixer, L00.mlp, L01.mixer, ... Computed on CPU with tg/analyze.py sketch_scores(partition="layer") from the saved
+  //    reverse-mode sketches (run1/sketch/fit-*.npz). The score file this produces has the sha256 recorded in
+  //    maps/TG-sketch-layer-*.json (f6b0081c...), and the study's matched knapsack on it returns those maps exactly.
+  //    Rounded here to four significant digits.
+  //  - maps / packed: tasa-gradient/maps/TG-sketch-layer-{16.5,17.2,18.764-B2}.json, bits per unit in the order above and
+  //    packed_narrow_bytes (the knapsack was matched to the roll-out layout's exact bytes and number of 6-bit units).
+  const TS = {
+    price: { gdn: [66772992, 97320960, 122552320], attention: [60710912, 88473600, 111411200], mlp: [154763264, 225607680, 284098560] },
+    shapes: { gdn: "in_proj_qkvz 16,384 × 5,120 + out_proj 5,120 × 6,144", attention: "qkv_proj 14,336 × 5,120 + o_proj 5,120 × 6,144",
+      mlp: "gate_up_proj 34,816 × 5,120 + down_proj 5,120 × 17,408" },
+    fixed: 801843200,
+    prompts: [81017, 98313, 84518, 79549],
+    S: "1.193e-05,7.001e-06,1.665e-06,2.513e-06,1.07e-07,7.607e-09,3.948e-06,8.018e-07,5.965e-08,2.899e-06,1.75e-07,1.528e-08,7.902e-06,2.286e-06,2.554e-07,2.588e-06,3.09e-07,2.289e-08,3.998e-06,3.462e-06,4.602e-07,4.158e-06,2.453e-07,1.612e-08,3.868e-06,4.57e-07,4.712e-08,3.11e-06,2.354e-07,1.736e-08,4.895e-06,1.409e-06,6.516e-08,6.985e-06,5.887e-07,2.174e-08,1.476e-05,2.284e-06,1.533e-07,8.781e-06,6.371e-07,6.588e-08,6.13e-06,3.699e-06,2.093e-06,9.098e-06,3.555e-07,2.534e-08,6.954e-06,1.364e-06,8.845e-08,6.153e-06,4.022e-07,2.959e-08,1.798e-05,2.571e-06,9.963e-08,1.374e-05,4.74e-07,2.468e-08,1.064e-05,1.46e-06,1.652e-07,8.119e-06,4.788e-07,3.927e-08,2.188e-05,1.694e-05,1.143e-06,9.145e-06,4.854e-07,8.115e-08,1.271e-05,2.248e-06,1.998e-07,1.124e-05,5.442e-07,8.298e-08,1.103e-05,4.437e-06,1.899e-07,1.07e-05,6.766e-07,6.207e-08,1.138e-05,6.6e-06,2.509e-07,1.878e-05,1.758e-06,4.044e-08,1.775e-05,1.033e-05,1.26e-06,1.398e-05,3.559e-06,2.654e-07,1.556e-05,8.417e-06,4.657e-07,2.238e-05,1.412e-06,7.437e-08,1.927e-05,2.905e-06,2.871e-07,2.974e-05,1.577e-06,2.562e-07,4.021e-05,2.797e-06,2.549e-07,3.075e-05,4.103e-06,1.841e-07,4.419e-05,1.221e-05,1.039e-06,3.972e-05,1.681e-06,6.539e-07,3.257e-05,4.855e-06,2.594e-07,5.662e-05,2.929e-06,1.437e-07,5.512e-05,2.351e-06,2.134e-07,2.729e-05,2.53e-06,1.909e-07,3.062e-05,2.314e-06,1.957e-07,4.812e-05,3.357e-06,1.799e-07,0.0001718,1.04e-05,1.227e-06,3.907e-05,5.58e-06,4.04e-07,3.46e-05,7.974e-06,2.881e-07,7.064e-05,3.651e-06,5.607e-07,5.587e-05,1.125e-05,6.586e-07,4.385e-05,3.914e-06,3.342e-07,7.32e-05,9.849e-06,7.194e-07,0.000105,5.826e-06,4.267e-07,0.0003825,6.533e-05,2.52e-06,0.0001572,7.665e-06,9.684e-07,7.115e-05,1.236e-05,1.755e-06,0.000123,1.539e-05,9.676e-07,0.0003017,2.506e-05,1.306e-06,0.0001089,8.729e-06,1.148e-06,0.0001251,2.095e-05,1.314e-06,0.000141,9.565e-06,7.583e-07,0.0004931,5.429e-05,4.838e-06,0.0001362,1.29e-05,1.051e-06,0.0001357,2.482e-05,1.977e-06,0.0001537,1.307e-05,9.25e-07,0.0001182,1.69e-05,1.369e-06,0.0001297,1.448e-05,1.111e-06,0.0001456,2.551e-05,2.229e-06,0.0001282,1.694e-05,1.388e-06,0.0004658,5.682e-05,4.145e-06,0.0001696,1.35e-05,1.002e-06,7.299e-05,9.965e-06,7.413e-07,0.0001257,1.115e-05,8.811e-07,4.64e-05,7.511e-06,4.67e-07,0.0001138,9.351e-06,7.125e-07,3.584e-05,5.87e-06,3.645e-07,0.0001246,1.308e-05,8.579e-07,0.0003173,4.126e-05,2.922e-06,0.0001189,1.265e-05,7.966e-07,8.022e-05,9.025e-06,6.638e-07,0.0001464,1.33e-05,1.002e-06,8.334e-05,1.049e-05,9.214e-07,0.0001571,1.543e-05,1.063e-06,0.0001187,1.556e-05,1.172e-06,0.0001763,1.694e-05,1.409e-06,0.0006586,9.952e-05,6.387e-06,0.0001869,2.033e-05,1.44e-06,0.000147,2.238e-05,1.516e-06,0.0002217,1.907e-05,1.489e-06,0.0001277,2.248e-05,1.165e-06,0.000208,2.222e-05,1.464e-06,0.0001744,3.111e-05,2.63e-06,0.0002246,2.24e-05,1.831e-06,0.0005614,8.577e-05,5.182e-06,0.0002558,2.209e-05,1.526e-06,0.0001732,2.17e-05,1.434e-06,0.0002474,1.958e-05,1.501e-06,0.0001779,1.75e-05,1.355e-06,0.0002801,2.091e-05,1.758e-06,0.0001864,1.935e-05,1.424e-06,0.0002964,2.106e-05,2.088e-06,0.0005438,2.505e-05,1.953e-06,0.0002536,1.73e-05,1.297e-06,7.395e-05,6.517e-06,4.519e-07,0.0002047,1.797e-05,9.771e-07,6.772e-05,4.289e-06,3.54e-07,0.000164,1.493e-05,7.951e-07,4.703e-05,3.286e-06,2.155e-07,0.00015,1.181e-05,8.74e-07,0.0001294,7.144e-06,5.145e-07,0.0001535,1.005e-05,8.835e-07,4.598e-05,2.65e-06,1.687e-07,0.0001066,5.801e-06,4.709e-07,2.56e-05,1.921e-06,1.473e-07,0.0001035,4.873e-06,3.622e-07,2.757e-05,1.394e-06,1.588e-07,0.0001066,6.282e-06,4.546e-07,0.0001096,5.801e-06,4.612e-07,0.0001145,5.59e-06,6.234e-07,4.016e-05,3.328e-06,2.678e-07,9.915e-05,4.682e-06,3.755e-07,2.254e-05,1.863e-06,1.504e-07,8.642e-05,5.786e-06,3.507e-07,7.825e-05,5.549e-06,4.594e-07,0.0001474,8.814e-06,7.563e-07,0.0001236,7.435e-06,6.377e-07,0.0006157,5.795e-05,3.581e-06",
+    maps: {
+      "16.5": "44444444444444444444444444444464444444644444446444444484446464846464648444444484646464846464648866686866444444644444446444446468",
+      "17.2": "44444444444444444444444444444464446464646464646464646484648464646464646464646464646464846666868666666666666464646464646464646468",
+      "18.76": "44444444444444444444444444444444444484448484448484848486848486868686848684848484868686868686868686868686868686868444444484448686"
+    },
+    packed: { "16.5": 16498960384, "17.2": 17199474688, "18.76": 18763819008 },
+    budget: { "16.5": 16.5e9, "17.2": 17.2e9, "18.76": 18763819008 }
+  };
+
+  V.register("fig-tasa-steps", (body, s) => {
+    const W = widthOf(body, 960), compact = W < 600, narrowG = W < 860;   // narrowG: the graph stacks under the prompt
+    const gen = (s.gen = (s.gen || 0) + 1);
+    const live = () => gen === s.gen;
+    const C = V.color, BITS = [4, 6, 8];
+    s.step = s.step || 1; s.budget = s.budget || "16.5";
+    const Sv = TS.S.split(",").map(Number);
+    const S = (L, band, k) => Sv[(L * 2 + band) * 3 + k];             // band 0 mixer, 1 MLP; k 0/1/2 = 4/6/8 bits
+    const fam = (L, band) => (band === 1 ? "mlp" : L % 4 === 3 ? "attention" : "gdn");
+    const famName = { gdn: "linear attention (GDN)", attention: "full attention", mlp: "MLP" };
+    const price = (L, band, bits) => TS.price[fam(L, band)][BITS.indexOf(bits)];
+    const bitsAt = (key, L, band) => Number(TS.maps[key][L * 2 + band]);
+    const total = (fn) => { let n = TS.fixed; for (let L = 0; L < 64; L++) for (let b = 0; b < 2; b++) n += price(L, b, fn(L, b)); return n; };
+    const all4 = total(() => 4), all8 = total(() => 8);
+    const fmtMB = (n) => `${(n / 1e6).toFixed(1)} MB`;
+    const fmtU = (v) => { const u = v * 1e6; return u >= 100 ? V.int(u) : u >= 1 ? u.toFixed(1) : u.toFixed(2); };
+    const inkFor = (bits) => (bits === 8 ? C.fg : bits === 6 ? C.fg3 : C.fg5);
+    const sRow = (L, band) => BITS.map((b, k) => `${fmtU(S(L, band, k))}`).join(" / ");
+    const fb = (el) => { el.style.transformBox = "fill-box"; el.style.transformOrigin = "left center"; return el; };
+
+    /* ---------------- controls, stage, description */
+    const ctr = V.controls(body);
+    const stepSeg = V.segmented(ctr, [["1", "1 Units"], ["2", "2 Forward"], ["3", "3 Backward"], ["4", "4 Knapsack"]], String(s.step),
+      (k) => { stopAuto(); go(Number(k), true); }, "Step");
+    replayBtn(ctr, () => { if (live()) autoplay(); });
+    const budWrap = V.el("span", { style: `display:inline-flex;align-items:center;gap:10px;${compact ? "" : "margin-left:auto"}` }, ctr);
+    V.el("span", { style: "color:var(--fg3)" }, budWrap, "Budget");
+    const budSeg = V.segmented(budWrap, [["16.5", "16.5 GB"], ["17.2", "17.2 GB"], ["18.76", "18.76 GB"]], s.budget,
+      (k) => { stopAuto(); setBudget(k); }, "Byte budget");
+    const syncSeg = (seg, key, keys) => [...seg.querySelectorAll("button")].forEach((b, i) => b.setAttribute("aria-pressed", String(keys[i] === key)));
+
+    const H = compact ? 590 : narrowG ? 490 : 420;
+    const wrap = V.el("div", { style: `position:relative;width:${W}px;max-width:100%` }, body);
+    const svg = V.canvas(wrap, W, H, "TASA in four steps: units and their bytes, a forward pass along a real trajectory, an untruncated backward sweep, and a knapsack that sets the bits");
+    const cv = V.el("canvas", { style: `position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none` }, wrap);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const clear = () => ctx.clearRect(0, 0, W, H);
+    const glow = (x, y, r, color, a) => { ctx.globalAlpha = a; ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+    const fade = (k) => { ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.shadowBlur = 0; ctx.fillStyle = `rgba(0,0,0,${k})`; ctx.fillRect(0, 0, W, H); ctx.restore(); };
+
+    const TEXT = [
+      "<b>1 · Units and candidates.</b> Every layer's mixer and its MLP are separate units: 64 layers × 2 = 128 units, holding 256 weight matrices. Each unit can be stored at 4, 6 or 8 bits, and each choice has an exact byte cost. Nothing is grouped in fours.",
+      "<b>2 · Forward along a real trajectory.</b> For each of four real robot histories, the long prompt is read once in BF16 to build the 48 linear-attention memories and 16 KV caches; that part is not differentiated. Then the original model runs over the 256 fixed tokens that followed, keeping every dependency: up through the layers, and forward in time through the memory.",
+      "<b>3 · Backward, untruncated.</b> A random probe of the output at every token is swept back down through the layers and back through the memory across all 256 steps. Wherever the gradient reaches a unit, it meets that unit's quantization error ΔW = Q<sub>b</sub>(W) − W at each precision. Averaged over random probes, this gives S(u, b), the expected KL to the original model per position (Gauss–Newton, nats), for all 128 units at all three precisions at once; its cost does not depend on how many candidates there are.",
+      "<b>4 · Knapsack.</b> With every unit's sensitivity and bytes, choose one precision per unit so that the total sensitivity is smallest within the byte budget. Out comes a bit width for every layer's mixer and MLP. Pick a budget above."
+    ];
+    const desc = V.el("div", { style: "display:grid;margin-top:8px" }, body);
+    const descs = TEXT.map((t) => V.el("p", { class: "fe-note", style: "grid-area:1/1;margin:0;visibility:hidden;font-size:13px;color:var(--fg1)" }, desc, t));
+
+    const groups = [0, 1, 2, 3].map(() => V.svg("g", { style: "display:none" }, svg));
+    let runTok = 0;
+
+    /* ================= step 1: units and candidates */
+    const st1 = (() => {
+      const g = groups[0], marks = [];
+      const cnt = V.text(g, 0, 24, "128", { class: "mono", "font-size": 22 });
+      V.text(g, 48, 22, compact ? "units · 64 layers × 2 · 256 matrices" : "units = 64 layers × {mixer, MLP}, holding 256 weight matrices", { class: "muted", "font-size": 12 });
+      const blocks = compact ? 2 : 1, per = 64 / blocks;
+      const gx0 = compact ? 40 : 64, cw = (W - gx0) / per, rh = compact ? 15 : 22, bh = 2 * rh + 3;
+      const by = (b) => (compact ? 38 + b * (bh + 26) : 40);
+      const cells = [];
+      for (let L = 0; L < 64; L++) {
+        const b = Math.floor(L / per), c = L % per, x = gx0 + c * cw;
+        for (let band = 0; band < 2; band++) {
+          const f = fam(L, band), y = by(b) + band * (rh + 3);
+          const r = V.svg("rect", { x: x + 0.5, y, width: cw - 1, height: rh, rx: 2, fill: f === "mlp" ? C.base : f === "attention" ? C.kv : C.gdn, "fill-opacity": f === "mlp" ? 0.4 : 0.45 }, g);
+          V.hover(r, () => `<b>Layer ${L} · ${band ? "MLP" : "mixer"}</b> · ${famName[f]}<br><span class="k">${TS.shapes[f]}</span><br>4-bit <span class="mono">${fmtMB(price(L, band, 4))}</span> · 6-bit <span class="mono">${fmtMB(price(L, band, 6))}</span> · 8-bit <span class="mono">${fmtMB(price(L, band, 8))}</span>`);
+          cells.push({ el: r, L });
+        }
+      }
+      for (let b = 0; b < blocks; b++) {
+        V.text(g, gx0 - 6, by(b) + rh * 0.68, "mixer", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        V.text(g, gx0 - 6, by(b) + rh + 3 + rh * 0.68, "MLP", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        (compact ? [b * 32, b * 32 + 16, b * 32 + 31] : [0, 16, 32, 48, 63]).forEach((L) => {
+          const c = L % per;
+          V.text(g, c === per - 1 ? gx0 + per * cw : gx0 + (c + 0.5) * cw, by(b) + bh + 14, L === 0 ? "layer 0" : String(L), { class: "muted", "font-size": 10.5, "text-anchor": c === 0 ? "start" : c === per - 1 ? "end" : "middle" });
+        });
+      }
+      // legend
+      const lgY = compact ? by(1) + bh + 34 : 22;
+      let lx = compact ? 0 : W;
+      const items = [[C.gdn, 0.45, "linear-attention mixer"], [C.kv, 0.45, "full-attention mixer"], [C.base, 0.4, "MLP"]];
+      (compact ? items : items.slice().reverse()).forEach(([col, op, lab]) => {
+        const w = lab.length * 5.8 + 20;
+        const x = compact ? lx : lx - w;
+        V.svg("rect", { x, y: lgY - 9, width: 10, height: 10, rx: 2, fill: col, "fill-opacity": op }, g);
+        V.text(g, x + 14, lgY, lab, { class: "muted", "font-size": 10.5 });
+        lx = compact ? lx + w + 8 : x - 12;
+      });
+      // candidate precisions and their bytes
+      const p0 = compact ? lgY + 30 : 140;
+      V.text(g, 0, p0, "Candidates: 4, 6 or 8 bits, each with its exact bytes", { "font-size": 12, "font-weight": 600, style: `fill:${C.fg1}` });
+      const fams = [["gdn", "Linear-attention mixer", 48], ["attention", "Full-attention mixer", 16], ["mlp", "MLP", 64]];
+      const bx = compact ? 36 : 380, bw = compact ? W - 100 : W - 450, pxPer = bw / 300e6;
+      const rowH = compact ? 88 : 62, rows = [];
+      fams.forEach(([f, name, n], r) => {
+        const y = p0 + 14 + r * rowH;
+        const col = f === "mlp" ? C.base : f === "attention" ? C.kv : C.gdn;
+        const head = [V.text(g, 0, y + 12, `${name} × ${n}`, { "font-size": 12.5, "font-weight": 600 }),
+          V.text(g, 0, y + 27, TS.shapes[f], { class: "muted", "font-size": compact ? 10.5 : 11 })];
+        const bars = BITS.map((bits, k) => {
+          const yy = compact ? y + 36 + k * 15 : y + 2 + k * 15, v = TS.price[f][k];
+          V.text(g, bx - 6, yy + 9.5, `${bits}-bit`, { class: "muted", "font-size": 10.5, "text-anchor": "end" });
+          const bar = V.hbar(g, bx, yy, v * pxPer, 11, col, 2, { "fill-opacity": [0.35, 0.62, 0.9][k] });
+          const val = V.text(g, bx + v * pxPer + 6, yy + 9.5, fmtMB(v), { class: "mono", "font-size": 10.5 });
+          V.hover(V.svg("rect", { x: bx, y: yy - 2, width: bw, height: 15, fill: "transparent" }, g),
+            `<b>${name}, ${bits}-bit</b><br><span class="mono">${V.int(v)}</span> bytes per unit<br><span class="k">${TS.shapes[f]}, packed with scales</span>`);
+          return { bar, val };
+        });
+        rows.push({ head, bars });
+      });
+      // the whole model at one precision, and where the budgets sit
+      const r0 = p0 + 14 + 3 * rowH + (compact ? 10 : 14);
+      const ax0 = compact ? 0 : bx, ax1 = W - (compact ? 6 : 70), axX = V.scale(0, 28e9, ax0, ax1);
+      const rangeEls = [];
+      if (!compact) {
+        rangeEls.push(V.text(g, 0, r0 + 16, "Whole model at one precision", { "font-size": 12.5, "font-weight": 600 }));
+        rangeEls.push(V.text(g, 0, r0 + 31, "with 0.80 GB that is not allocated", { class: "muted", "font-size": 11 }));
+      } else rangeEls.push(V.text(g, 0, r0, "Whole model, every unit at one precision", { "font-size": 12, "font-weight": 600 }));
+      const ay = compact ? r0 + 30 : r0 + 18;
+      rangeEls.push(V.svg("line", { x1: ax0, x2: ax1, y1: ay, y2: ay, stroke: C.rule }, g));
+      const span = V.svg("rect", { x: axX(all4), y: ay - 5, width: axX(all8) - axX(all4), height: 10, rx: 3, fill: C.fg5, "fill-opacity": 0.3 }, g);
+      rangeEls.push(span);
+      V.hover(span, `<b>Whole model</b><br>all 4-bit <span class="mono">${(all4 / 1e9).toFixed(2)}</span> GB · all 8-bit <span class="mono">${(all8 / 1e9).toFixed(2)}</span> GB<br><span class="k">includes 0.80 GB that is not allocated: the output head and the GDN scalars</span>`);
+      rangeEls.push(V.text(g, axX(all4) - 4, ay + 17, `all 4-bit ${(all4 / 1e9).toFixed(2)} GB`, { class: "muted", "font-size": 10.5, "text-anchor": "end" }));
+      rangeEls.push(V.text(g, axX(all8), ay + 17, `all 8-bit ${(all8 / 1e9).toFixed(2)} GB`, { class: "muted", "font-size": 10.5, "text-anchor": "end" }));
+      ["16.5", "17.2", "18.76"].forEach((k) => rangeEls.push(V.svg("line", { x1: axX(TS.budget[k]), x2: axX(TS.budget[k]), y1: ay - 9, y2: ay + 9, stroke: C.ours, "stroke-width": 1.5 }, g)));
+      rangeEls.push(V.text(g, axX(17.6e9), ay - 13, "budgets 16.5 · 17.2 · 18.76 GB", { "font-size": 10.5, "text-anchor": "middle", style: `fill:${C.ours}` }));
+      rangeEls.push(V.text(g, ax0, ay + 17, "0 GB", { class: "faint", "font-size": 10.5 }));
+
+      const final = () => { cnt.textContent = "128"; };
+      async function play(ok) {
+        cells.forEach((c) => anim(c.el, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 360, delay: c.L * 13 }));
+        const t0 = performance.now();
+        const tick = (now) => { if (!ok()) return; const k = V.clamp((now - t0) / (64 * 13 + 300), 0, 1); cnt.textContent = String(Math.round(128 * k)); if (k < 1) requestAnimationFrame(tick); };
+        if (!V.reduced()) requestAnimationFrame(tick);
+        rows.forEach((r, i) => {
+          r.head.forEach((h) => anim(h, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 950 + i * 170 }));
+          r.bars.forEach((b, k) => {
+            fb(b.bar); anim(b.bar, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 520, delay: 1050 + i * 170 + k * 70 });
+            anim(b.val, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 1350 + i * 170 + k * 70 });
+          });
+        });
+        rangeEls.forEach((e, i) => anim(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 1750 + Math.min(i, 6) * 60 }));
+        await sleep(2500);
+      }
+      return { final, play };
+    })();
+
+    /* ================= steps 2 and 3: the unrolled graph */
+    const GG = narrowG
+      ? { gx0: 64, gRight: W - 48, NC: W < 450 ? 7 : 10, top: 172, pitch: 19, outY: 152, linkX0: 4, labX: 30 }
+      : { gx0: 258, gRight: W - 236, NC: 12, top: 70, pitch: 22, outY: 44, linkX0: 178, labX: 238 };
+    const SLOTS = [63, 62, 61, 60, null, 3, 2, 1, 0];
+    const gdx = (GG.gRight - GG.gx0) / (GG.NC - 1 + 1.3);
+    const gcx = (j) => GG.gx0 + j * gdx, gry = (i) => GG.top + i * GG.pitch;
+    const gBottom = gry(SLOTS.length - 1), tokY = gBottom + 22;
+    const pseudo = (j, k) => 0.25 + 0.75 * Math.abs(Math.sin(j * 12.9898 + k * 78.233) * 43758.5453 % 1);
+
+    function drawGraph(g) {
+      const el = { nodes: [], links: [], outs: [], toks: [] };
+      SLOTS.forEach((L, i) => {
+        const y = gry(i);
+        if (L === null) { V.text(g, GG.labX, y + 4, "⋮", { class: "faint", "font-size": 12, "text-anchor": "end" }); return; }
+        const attn = L % 4 === 3;
+        const ln = V.svg("line", { x1: GG.linkX0, x2: gcx(GG.NC - 1) + gdx * 0.7, y1: y, y2: y, stroke: attn ? C.kv : C.gdn, "stroke-width": 1.2, "stroke-opacity": 0.5, pathLength: 1 }, g);
+        el.links.push(ln);
+        const lab = `L${L}`;
+        V.svg("rect", { x: GG.labX - lab.length * 6.2 - 3, y: y - 7, width: lab.length * 6.2 + 6, height: 13, rx: 3, fill: C.bg }, g);
+        V.text(g, GG.labX, y + 3.8, lab, { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        V.hover(V.svg("rect", { x: GG.labX - 30, y: y - 8, width: 34, height: 16, fill: "transparent" }, g),
+          `<b>Layer ${L}</b> · ${attn ? "full attention" : "linear attention (GDN)"}<br><span class="k">${attn ? "violet: its KV cache grows token by token" : "amber: its fixed-size memory is carried from token to token"}</span>`);
+      });
+      for (let j = 0; j < GG.NC; j++) {
+        V.svg("line", { x1: gcx(j), x2: gcx(j), y1: gry(0) - 8, y2: gBottom + 8, stroke: C.fg5, "stroke-opacity": 0.35 }, g);
+        SLOTS.forEach((L, i) => {
+          if (L === null) return;
+          const n = V.svg("circle", { cx: gcx(j), cy: gry(i), r: compact ? 3.2 : 3.8, fill: C.bg, stroke: C.fg5, "stroke-width": 1.2 }, g);
+          el.nodes.push({ el: n, j, i, L, lit: false, heat: 0 });
+        });
+        const og = V.svg("g", {}, g);
+        for (let k = 0; k < 4; k++) {
+          const h = 3 + 8 * pseudo(j, k);
+          V.svg("rect", { x: gcx(j) - 6 + k * 3.2, y: GG.outY - h, width: 2.4, height: h, fill: C.ours }, og);
+        }
+        el.outs.push(og);
+        const tk = V.svg("g", {}, g);
+        V.svg("rect", { x: gcx(j) - 8, y: tokY - 10, width: 16, height: 14, rx: 3, fill: C.bg2, stroke: C.rule }, tk);
+        V.text(tk, gcx(j), tokY + 0.5, String(j + 1), { class: "mono", "font-size": 9.5 + (compact ? 0.5 : 1), "text-anchor": "middle" });
+        el.toks.push(tk);
+      }
+      V.text(g, gcx(GG.NC - 1) + gdx * 0.82, gry(4) + 4, "… 256", { class: "muted", "font-size": 11.5 });
+      V.text(g, GG.gx0 - 8, tokY + 20, compact ? "256 fixed tokens →" : "the 256 fixed tokens that followed the prompt →", { class: "muted", "font-size": 11 });
+      return el;
+    }
+    function drawPrefix(g, dim) {
+      const out = [];
+      if (!narrowG) {
+        out.push(V.svg("rect", { x: 0, y: GG.top - 18, width: 170, height: gBottom - GG.top + 36, rx: 8, fill: C.bg2, stroke: C.rule }, g));
+        out.push(V.text(g, 12, GG.top + 2, "Prompt, read once", { "font-size": 12.5, "font-weight": 600 }));
+        out.push(V.text(g, 12, GG.top + 18, "BF16 · not differentiated", { class: "muted", "font-size": 11 }));
+      } else {
+        out.push(V.text(g, 0, 40, "Prompt, read once in BF16 · not differentiated", { "font-size": 12, "font-weight": 600 }));
+      }
+      const max = Math.max(...TS.prompts), bars = [];
+      TS.prompts.forEach((n, h) => {
+        const y = narrowG ? 50 + h * 13 : GG.top + 32 + h * 24, x0 = narrowG ? 0 : 12, w = (narrowG ? Math.min(W - 120, 420) : 146) * n / max;
+        const bar = V.svg("rect", { x: x0, y, width: w, height: narrowG ? 8 : 7, rx: 2, fill: C.fg5, "fill-opacity": 0.55 }, g);
+        const lab = V.text(g, narrowG ? x0 + w + 6 : x0, narrowG ? y + 8 : y + 19, `${V.int(n)} tokens`, { class: "mono", "font-size": 10.5 });
+        V.hover(V.svg("rect", { x: x0, y: y - 3, width: narrowG ? Math.min(W, 520) : 150, height: narrowG ? 13 : 24, fill: "transparent" }, g),
+          `<b>Calibration history ${h + 1}</b><br>prompt <span class="mono">${V.int(n)}</span> tokens, read once in BF16<br><span class="k">builds the memories and caches the 256 positions start from; not differentiated</span>`);
+        bars.push({ bar, lab, n });
+      });
+      const sy = narrowG ? 112 : GG.top + 138;
+      const s1 = V.text(g, narrowG ? 0 : 12, sy, "→ 48 GDN memories", { "font-size": 11, style: `fill:${C.gdn}` });
+      const s2 = V.text(g, narrowG ? 128 : 12, narrowG ? sy : sy + 16, "→ 16 KV caches", { "font-size": 11, style: `fill:${C.kv}` });
+      const s3 = narrowG ? null : V.text(g, 12, sy + 38, "4 histories, 256 positions each", { class: "muted", "font-size": 10.5 });
+      if (dim) out.forEach((e) => e.setAttribute("opacity", 0.75));
+      return { out, bars, states: [s1, s2, s3].filter(Boolean) };
+    }
+
+    const st2 = (() => {
+      const g = groups[1];
+      const pre = drawPrefix(g, false), gr = drawGraph(g);
+      const note = [];
+      if (!narrowG) {
+        const nx = gcx(GG.NC - 1) + gdx * 0.82 + 52;
+        note.push(V.text(g, nx, GG.top + 40, "Kept for step 3:", { "font-size": 11.5, "font-weight": 600, style: `fill:${C.fg1}` }));
+        note.push(V.text(g, nx, GG.top + 58, "↑ every layer's input", { class: "muted", "font-size": 11 }));
+        note.push(V.text(g, nx, GG.top + 74, "→ the memory from token", { class: "muted", "font-size": 11 }));
+        note.push(V.text(g, nx, GG.top + 88, "   to token", { class: "muted", "font-size": 11 }));
+      }
+      {
+        const ly = tokY + (narrowG ? 48 : 52);
+        const items = [["line", C.gdn, "linear-attention memory (48 layers)"], ["line", C.kv, "full-attention KV cache (16 layers)"], ["dot", C.ours, "computed forward"]];
+        let lx = narrowG ? 0 : GG.gx0 - 8, row = 0;
+        items.forEach(([kind, col, lab]) => {
+          const w = lab.length * 5.7 + 26;
+          if (lx + w > W) { lx = narrowG ? 0 : GG.gx0 - 8; row += 1; }
+          const y = ly + row * 17;
+          if (kind === "line") V.svg("line", { x1: lx, x2: lx + 14, y1: y - 4, y2: y - 4, stroke: col, "stroke-width": 1.6 }, g);
+          else V.svg("circle", { cx: lx + 7, cy: y - 4, r: 3.6, fill: col }, g);
+          note.push(V.text(g, lx + 19, y, lab, { class: "muted", "font-size": 10.5 }));
+          lx += w;
+        });
+      }
+      const paint = (n) => { n.el.setAttribute("fill", n.lit ? C.ours : C.bg); n.el.setAttribute("stroke", n.lit ? C.ours : C.fg5); };
+      const final = () => { gr.nodes.forEach((n) => { n.lit = true; paint(n); }); clear(); };
+      async function play(ok) {
+        gr.nodes.forEach((n) => { n.lit = false; paint(n); });
+        pre.bars.forEach((b, h) => {
+          fb(b.bar); anim(b.bar, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 520, delay: h * 170 });
+          anim(b.lab, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: h * 170 + 250 });
+        });
+        pre.states.forEach((e, i) => anim(e, [{ opacity: 0, transform: "translateX(-6px)" }, { opacity: 1, transform: "none" }], { duration: 450, delay: 850 + i * 120 }));
+        gr.links.forEach((l) => anim(l, [{ strokeDasharray: "0 1" }, { strokeDasharray: "1 0" }], { duration: 1500, delay: 1100, easing: "linear" }));
+        gr.outs.forEach((o, j) => anim(o, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 1100 + (j + 0.9) * (1500 / GG.NC) }));
+        note.forEach((e, i) => anim(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 2700 + i * 80 }));
+        await sleep(1100); if (!ok()) return;
+        if (V.reduced()) { final(); return; }
+        const dur = 1500, colStep = dur * 0.8 / GG.NC, rowStep = dur * 0.2 / SLOTS.length;
+        await new Promise((res) => {
+          const t0 = performance.now();
+          const tick = (now) => {
+            if (!ok()) { clear(); return res(); }
+            const t = now - t0;
+            fade(0.18); ctx.save();
+            gr.nodes.forEach((n) => {
+              const tn = n.j * colStep + (SLOTS.length - 1 - n.i) * rowStep;
+              if (t >= tn) {
+                if (!n.lit) { n.lit = true; paint(n); }
+                if (t - tn < 360) glow(gcx(n.j), gry(n.i), 3.4, C.ours, 0.55 * (1 - (t - tn) / 360));
+              }
+            });
+            ctx.restore();
+            if (t < dur + 400) requestAnimationFrame(tick); else { clear(); res(); }
+          };
+          requestAnimationFrame(tick);
+        });
+        await sleep(700);
+      }
+      return { final, play };
+    })();
+
+    /* ================= step 3: backward, untruncated */
+    const st3 = (() => {
+      const g = groups[2];
+      const pre = drawPrefix(g, true), gr = drawGraph(g);
+      // the boundary: gradients stop where the prompt ends
+      const bx = gcx(0) - gdx * 0.5;
+      V.svg("line", { x1: bx, x2: bx, y1: gry(0) - 12, y2: gBottom + 10, stroke: C.fg3, "stroke-dasharray": "3 3" }, g);
+      if (!narrowG) V.text(g, bx - 4, gry(0) - 16, "prompt ends", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+      // the probe replaces the outputs
+      gr.outs.forEach((o, j) => [...o.children].forEach((r, k) => { const h = 3 + 8 * pseudo(j + 31, k + 7); r.setAttribute("y", GG.outY - h); r.setAttribute("height", h); r.setAttribute("fill", C.gdn); }));
+      const probeLab = V.text(g, GG.gx0 - 10, GG.outY - (compact ? 16 : 16), "random probe of the output", { "font-size": 11, style: `fill:${C.gdn}` });
+      const callout = [];
+      if (!narrowG) {
+        const nx = gcx(GG.NC - 1) + gdx * 0.82 + 52;
+        const lines = [[[["At every unit u:"]], 600, C.fg1], [[["gradient · ΔW"], ["b", 1]], 400, C.fg], [[["ΔW"], ["b", 1], [" = Q"], ["b", 1], ["(W) − W"]], 400, C.fg3],
+          [[["for b = 4, 6, 8 at once"]], 400, C.fg3]];
+        lines.forEach(([segs, w, col], i) => {
+          const t = V.text(g, nx, GG.top + 40 + i * 18, "", { "font-size": 11.5, "font-weight": w, style: `fill:${col}` });
+          segs.forEach(([str, sub]) => { const ts = V.svg("tspan", sub ? { "baseline-shift": "sub", "font-size": 10.5 } : {}, t); ts.textContent = str; });
+          callout.push(t);
+        });
+      }
+      // the sensitivity table S(u, b): 128 units x 3 precisions
+      const mBlocks = compact ? 2 : 1, mPer = 64 / mBlocks;
+      const mx0 = compact ? 40 : 96, mcw = (W - mx0) / mPer, mrh = compact ? 7 : narrowG ? 10 : 11, mgap = 4;
+      const mTop = narrowG ? tokY + 52 : tokY + 46;
+      const mBandH = 3 * mrh, mBlockH = 2 * mBandH + mgap;
+      const mBlockY = (b) => mTop + b * (mBlockH + 26);
+      V.text(g, 0, mTop - 10, W < 720 ? "S(u, b) for all 128 units × 3 precisions" : "S(u, b): every unit at every precision, expected KL per position (log color; hover for values ×10⁻⁶ nats)", { "font-size": 11.5, "font-weight": 600, style: `fill:${C.fg1}` });
+      const LMIN = Math.log10(5e-9), LMAX = Math.log10(1e-3);
+      const op = (v) => 0.06 + 0.94 * V.clamp((Math.log10(v) - LMIN) / (LMAX - LMIN), 0, 1);
+      const mcells = [];
+      for (let L = 0; L < 64; L++) {
+        const b = Math.floor(L / mPer), c = L % mPer, x = mx0 + c * mcw, y0 = mBlockY(b);
+        for (let band = 0; band < 2; band++) for (let k = 0; k < 3; k++) {
+          const y = y0 + band * (mBandH + mgap) + k * mrh;
+          const r = V.svg("rect", { x: x + 0.4, y: y + 0.4, width: mcw - 0.8, height: mrh - 0.8, fill: C.gdn, "fill-opacity": op(S(L, band, k)) }, g);
+          mcells.push({ el: r, L });
+        }
+        V.hover(V.svg("rect", { x, y: y0, width: mcw, height: mBlockH, fill: "transparent" }, g),
+          `<b>Layer ${L}</b> · ${L % 4 === 3 ? "full attention" : "linear attention (GDN)"}<br>S, ×10⁻⁶ nats per position, at 4 / 6 / 8 bits<br><span class="k">mixer</span> <span class="mono">${sRow(L, 0)}</span><br><span class="k">MLP</span> <span class="mono">${sRow(L, 1)}</span><br><span class="k">four-history mean</span>`);
+      }
+      for (let b = 0; b < mBlocks; b++) {
+        const y0 = mBlockY(b);
+        if (!compact) {
+          V.text(g, mx0 - 30, y0 + mBandH * 0.62, "mixer", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+          V.text(g, mx0 - 30, y0 + mBandH + mgap + mBandH * 0.62, "MLP", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+          [0, 1].forEach((band) => BITS.forEach((bits, k) => V.text(g, mx0 - 6, y0 + band * (mBandH + mgap) + k * mrh + mrh * 0.85, String(bits), { class: "faint", "font-size": 10.5, "text-anchor": "end" })));
+        } else {
+          V.text(g, mx0 - 5, y0 + mBandH * 0.75, "mixer", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+          V.text(g, mx0 - 5, y0 + mBandH + mgap + mBandH * 0.75, "MLP", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        }
+        (compact ? [b * 32, b * 32 + 16, b * 32 + 31] : [0, 16, 32, 48, 63]).forEach((L) => {
+          const c = L % mPer;
+          V.text(g, c === mPer - 1 ? mx0 + mPer * mcw : mx0 + (c + 0.5) * mcw, y0 + mBlockH + 13, L === 0 ? "layer 0" : String(L), { class: "muted", "font-size": 10.5, "text-anchor": c === 0 ? "start" : c === mPer - 1 ? "end" : "middle" });
+        });
+      }
+      const paint = (n) => { const hot = n.heat > 0.2; n.el.setAttribute("fill", hot ? C.gdn : C.ours); n.el.setAttribute("stroke", hot ? C.gdn : C.ours); };
+      const hot = new Set();
+      const final = () => { gr.nodes.forEach((n) => { n.heat = 0; paint(n); }); clear(); };
+      final();
+      async function play(ok) {
+        final();
+        gr.outs.forEach((o, j) => anim(o, [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: j * 25 }));
+        anim(probeLab, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+        callout.forEach((e, i) => anim(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1400 + i * 140 }));
+        const dur = 2600, vT = 1100;   // the gradient reaches L0 after about vT ms
+        mcells.forEach((c) => anim(c.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 500 + (63 - c.L) / 63 * vT + 300 }));
+        await sleep(450); if (!ok()) return;
+        if (V.reduced()) return;
+        const parts = []; const yStep = (gBottom - GG.outY) / vT * 1000;
+        const bump = (n) => { n.heat = 1; paint(n); hot.add(n); };
+        await new Promise((res) => {
+          const t0 = performance.now(); let prev = t0, lastWave = -999;
+          const tick = (now) => {
+            if (!ok()) { clear(); return res(); }
+            const t = now - t0, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+            if (t < 900 && t - lastWave > 300) { lastWave = t; for (let j = 0; j < GG.NC; j++) parts.push({ k: "down", j, x: gcx(j), y: GG.outY + 2, next: 0 }); }
+            fade(0.2); ctx.save();
+            for (let i = parts.length - 1; i >= 0; i--) {
+              const p = parts[i];
+              if (p.k === "down") {
+                p.y += yStep * dt;
+                while (p.next < SLOTS.length && p.y >= gry(p.next)) {
+                  if (SLOTS[p.next] !== null) {
+                    bump(gr.nodes.find((n) => n.j === p.j && n.i === p.next));
+                    if (p.j > 0 && Math.random() < 0.55) parts.push({ k: "back", i: p.next, x: gcx(p.j), y: gry(p.next), col: p.j - 1, a: 0.95 });
+                  }
+                  p.next += 1;
+                }
+                if (p.next >= SLOTS.length && p.y > gBottom + 4) { parts.splice(i, 1); continue; }
+                glow(p.x, p.y, 1.8, C.gdn, 0.9);
+              } else {
+                p.x -= (narrowG ? 150 : 260) * dt;
+                while (p.col >= 0 && p.x <= gcx(p.col)) { bump(gr.nodes.find((n) => n.j === p.col && n.i === p.i)); p.col -= 1; }
+                if (p.x <= bx) { parts.splice(i, 1); continue; }
+                glow(p.x, p.y, 1.6, C.gdn, p.a);
+              }
+            }
+            ctx.restore();
+            for (const n of hot) { n.heat *= 0.93; if (n.heat < 0.2) { n.heat = 0; paint(n); hot.delete(n); } }
+            if (t < dur || parts.length) requestAnimationFrame(tick); else { clear(); hot.forEach((n) => { n.heat = 0; paint(n); }); hot.clear(); res(); }
+          };
+          requestAnimationFrame(tick);
+        });
+        await sleep(600);
+      }
+      return { final, play };
+    })();
+
+    /* ================= step 4: knapsack */
+    const st4 = (() => {
+      const g = groups[3];
+      // bytes bar
+      const d0 = 14.4e9, d1 = 19.2e9, x0 = compact ? 0 : 96, x1 = W - 8, bxs = V.scale(d0, d1, x0, x1);
+      const barY = compact ? 46 : 46;
+      V.text(g, 0, compact ? 16 : 20, "Bytes", { "font-size": 12, "font-weight": 600, style: `fill:${C.fg1}` });
+      const used = V.text(g, W, compact ? 16 : 20, "", { class: "mono", "font-size": 12, "text-anchor": "end" });
+      V.svg("rect", { x: x0, y: barY, width: x1 - x0, height: 14, rx: 3, fill: C.bg2 }, g);
+      V.svg("rect", { x: x0, y: barY, width: bxs(all4) - x0, height: 14, rx: 3, fill: C.fg5, "fill-opacity": 0.45 }, g);
+      V.svg("path", { d: `M ${x0 + 6} ${barY - 2} l 4 9 l -4 9`, stroke: C.bg, "stroke-width": 2.5, fill: "none" }, g);
+      if (!compact) V.text(g, x0 - 6, barY + 11, "all 4-bit", { class: "muted", "font-size": 10.5, "text-anchor": "end" });
+      const up = V.svg("rect", { x: bxs(all4), y: barY, width: 0, height: 14, fill: C.ours }, g);
+      V.hover(V.svg("rect", { x: x0, y: barY - 4, width: x1 - x0, height: 22, fill: "transparent" }, g), () =>
+        `<b>Packed bytes at ${s.budget} GB</b><br>every unit at 4 bits <span class="mono">${V.int(all4)}</span><br>after the knapsack <span class="mono">${V.int(TS.packed[s.budget])}</span><br><span class="k">as in the study, matched to the roll-out layout's exact bytes and number of 6-bit units</span>`);
+      const budMarks = {};
+      ["16.5", "17.2", "18.76"].forEach((k) => {
+        const x = bxs(TS.budget[k]);
+        budMarks[k] = { line: V.svg("line", { x1: x, x2: x, y1: barY - 6, y2: barY + 20, stroke: C.fg3, "stroke-width": 1 }, g),
+          lab: V.text(g, x, barY - 9, `${k} GB`, { "font-size": 10.5, "text-anchor": "middle", style: `fill:${C.fg3}` }) };
+      });
+      [15, 16, 17, 18, 19].forEach((v) => V.text(g, bxs(v * 1e9), barY + 30, compact && v % 2 === 0 ? "" : `${v}${v === 19 ? " GB" : ""}`, { class: "faint", "font-size": 10.5, "text-anchor": v === 19 ? "end" : "middle" }));
+      // inputs: S table with the chosen precision outlined (desktop)
+      const sel = [];
+      let fTop;
+      if (!compact) {
+        const mTop = 112, mrh = 6, mcw = (W - 96) / 64;
+        V.text(g, 0, mTop - 8, "S(u, b) from step 3; outlined: the chosen precision", { "font-size": 11.5, "font-weight": 600, style: `fill:${C.fg1}` });
+        V.text(g, 90, mTop + 3 * mrh * 0.7, "mixer", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        V.text(g, 90, mTop + 3 * mrh + 4 + 3 * mrh * 0.7, "MLP", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        const LMIN = Math.log10(5e-9), LMAX = Math.log10(1e-3);
+        const op = (v) => 0.06 + 0.94 * V.clamp((Math.log10(v) - LMIN) / (LMAX - LMIN), 0, 1);
+        for (let L = 0; L < 64; L++) for (let band = 0; band < 2; band++) {
+          const x = 96 + L * mcw, yb = mTop + band * (3 * mrh + 4);
+          for (let k = 0; k < 3; k++) V.svg("rect", { x: x + 0.4, y: yb + k * mrh + 0.3, width: mcw - 0.8, height: mrh - 0.6, fill: C.gdn, "fill-opacity": op(S(L, band, k)) }, g);
+          sel[L * 2 + band] = { el: V.svg("rect", { x: x + 0.2, y: yb, width: mcw - 0.4, height: mrh, fill: "none", stroke: C.fg, "stroke-width": 1 }, g), yb, mrh };
+        }
+        fTop = mTop + 6 * mrh + 4 + 46;
+      } else fTop = barY + 70;
+      // output: bits per layer, as digits
+      const blocks = compact ? 2 : 1, per = 64 / blocks, fx0 = compact ? 40 : 96, fcw = (W - fx0) / per;
+      const rowsPer = compact ? 1 : 3, frh = compact ? 14 : 13, bandGap = compact ? 3 : 7, blockH = 2 * rowsPer * frh + bandGap, blockGap = compact ? 28 : 0;
+      const blockTop = (b) => fTop + b * (blockH + blockGap);
+      V.text(g, 0, fTop - 12, "Bits per layer", { "font-size": 12, "font-weight": 600, style: `fill:${C.fg1}` });
+      const field = [], colHl = [];
+      for (let L = 0; L < 64; L++) {
+        const b = Math.floor(L / per), c = L % per, x = fx0 + c * fcw, y0 = blockTop(b), attn = L % 4 === 3;
+        V.svg("rect", { x: x + 0.5, y: y0 - 2, width: fcw - 1, height: blockH + 4, fill: attn ? C.kv : C.gdn, "fill-opacity": attn ? 0.1 : 0.05 }, g);
+        colHl[L] = V.svg("rect", { x: x + 0.5, y: y0 - 2, width: fcw - 1, height: blockH + 4, fill: C.hl, opacity: 0 }, g);
+        for (let band = 0; band < 2; band++) for (let r = 0; r < rowsPer; r++) {
+          const y = y0 + band * (rowsPer * frh + bandGap) + r * frh + frh * 0.72;
+          field.push({ L, band, el: V.text(g, x + fcw / 2, y, "4", { class: "mono", "font-size": compact ? 10 : 11, "text-anchor": "middle", style: `fill:${C.fg5}` }) });
+        }
+        V.hover(V.svg("rect", { x, y: y0 - 2, width: fcw, height: blockH + 4, fill: "transparent" }, g), () => {
+          const m = cur, mb = m[L * 2], lb = m[L * 2 + 1];
+          return `<b>Layer ${L}</b> · ${attn ? "full attention" : "linear attention (GDN)"}<br><span class="k">mixer</span> <span class="mono">${mb}</span>-bit (${fmtMB(price(L, 0, mb))}) · <span class="k">MLP</span> <span class="mono">${lb}</span>-bit (${fmtMB(price(L, 1, lb))})<br><span class="k">S ×10⁻⁶ at 4 / 6 / 8 bits: mixer ${sRow(L, 0)} · MLP ${sRow(L, 1)}</span>`;
+        });
+      }
+      for (let b = 0; b < blocks; b++) {
+        const y0 = blockTop(b);
+        if (!compact || b === 0) {
+          V.text(g, fx0 - 8, y0 + rowsPer * frh * 0.62, "mixer", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+          V.text(g, fx0 - 8, y0 + rowsPer * frh + bandGap + rowsPer * frh * 0.62, "MLP", { class: "faint", "font-size": 10.5, "text-anchor": "end" });
+        }
+        (compact ? [b * 32, b * 32 + 16, b * 32 + 31] : [0, 16, 32, 48, 63]).forEach((L) => {
+          const c = L % per;
+          V.text(g, c === per - 1 ? fx0 + per * fcw : fx0 + (c + 0.5) * fcw, y0 + blockH + 15, L === 0 ? "layer 0" : String(L), { class: "muted", "font-size": 10.5, "text-anchor": c === 0 ? "start" : c === per - 1 ? "end" : "middle" });
+        });
+      }
+      const roY = blockTop(blocks - 1) + blockH + (compact ? 44 : 46);
+      const ro1 = V.text(g, 0, roY, "", { "font-size": compact ? 11.5 : 12.5 });
+      const ro2 = V.text(g, 0, roY + (compact ? 18 : 20), "", { class: "muted", "font-size": compact ? 11 : 12 });
+      const ro3 = compact ? V.text(g, 0, roY + 36, "", { class: "muted", "font-size": 11 }) : null;
+
+      let cur = new Array(128).fill(4);
+      const setUnit = (u, bits, hl) => {
+        cur[u] = bits;
+        const L = u >> 1, band = u & 1;
+        field.forEach((d) => { if (d.L === L && d.band === band) { d.el.textContent = String(bits); d.el.style.fill = inkFor(bits); } });
+        if (sel[u]) sel[u].el.setAttribute("y", sel[u].yb + BITS.indexOf(bits) * sel[u].mrh);
+        if (hl && !V.reduced()) anim(colHl[L], [{ opacity: 0.9 }, { opacity: 0 }], { duration: 800, fill: "none" });
+      };
+      const setBar = (n) => { up.setAttribute("width", Math.max(0, bxs(n) - bxs(all4))); used.textContent = `${(n / 1e9).toFixed(3)} / ${(TS.budget[s.budget] / 1e9).toFixed(3)} GB`; };
+      const markBudget = () => Object.entries(budMarks).forEach(([k, m]) => {
+        const on = k === s.budget;
+        m.line.setAttribute("stroke", on ? C.ours : C.fg5); m.line.setAttribute("stroke-width", on ? 2 : 1);
+        m.lab.style.fill = on ? C.ours : C.fg3; m.lab.setAttribute("font-weight", on ? 600 : 400);
+      });
+      const summary = () => {
+        const n6 = cur.filter((b) => b === 6).length, n8 = cur.filter((b) => b === 8).length;
+        let obj = 0; cur.forEach((b, u) => { obj += S(u >> 1, u & 1, BITS.indexOf(b)); });
+        ro1.textContent = `Total sensitivity Σ S = ${V.int(obj * 1e6)} ×10⁻⁶ nats per position, minimized by the knapsack`;
+        const tail = `${128 - n6 - n8} units at 4 bits, ${n6} at 6, ${n8} at 8`;
+        if (compact) { ro1.textContent = `Σ S = ${V.int(obj * 1e6)} ×10⁻⁶ nats per position (minimized)`; ro2.textContent = tail; ro3.textContent = `${(TS.packed[s.budget] / 1e9).toFixed(3)} GB packed, budget ${s.budget} GB`; }
+        else ro2.textContent = `${tail} · ${(TS.packed[s.budget] / 1e9).toFixed(3)} GB packed`;
+      };
+      const target = () => Array.from({ length: 128 }, (_, u) => bitsAt(s.budget, u >> 1, u & 1));
+      const final = () => { target().forEach((b, u) => setUnit(u, b, false)); setBar(TS.packed[s.budget]); markBudget(); summary(); };
+      const describe = (u, from, to) => {
+        const L = u >> 1, band = u & 1;
+        return `Layer ${L} ${band ? "MLP" : "mixer"}: ${from} → ${to} bits, +${fmtMB(price(L, band, to) - price(L, band, from))}, S ${fmtU(S(L, band, BITS.indexOf(from)))} → ${fmtU(S(L, band, BITS.indexOf(to)))} ×10⁻⁶`;
+      };
+      async function play(ok, fromCurrent) {
+        markBudget();
+        const goal = target();
+        let start = fromCurrent ? cur.slice() : new Array(128).fill(4);
+        if (!fromCurrent) { start.forEach((b, u) => setUnit(u, b, false)); setBar(all4); }
+        const changes = goal.map((b, u) => ({ u, from: start[u], to: b })).filter((c) => c.from !== c.to);
+        if (!fromCurrent) {   // show the upgrades in order of sensitivity saved per byte spent
+          const eff = (c) => (S(c.u >> 1, c.u & 1, 0) - S(c.u >> 1, c.u & 1, BITS.indexOf(c.to))) / (price(c.u >> 1, c.u & 1, c.to) - price(c.u >> 1, c.u & 1, 4));
+          changes.sort((a, b) => eff(b) - eff(a));
+        } else changes.sort((a, b) => a.u - b.u);
+        ro1.textContent = fromCurrent ? `Re-solving at ${s.budget} GB` : "Every unit starts at 4 bits; the knapsack spends the rest of the budget";
+        ro2.textContent = ""; if (ro3) ro3.textContent = "";
+        if (V.reduced()) { final(); return; }
+        await sleep(fromCurrent ? 150 : 700); if (!ok()) return;
+        const step = Math.max(18, Math.min(60, (fromCurrent ? 1200 : 2200) / Math.max(1, changes.length)));
+        let n = total((L, band) => cur[L * 2 + band]);
+        for (const c of changes) {
+          if (!ok()) return;
+          setUnit(c.u, c.to, true);
+          n = total((L, band) => cur[L * 2 + band]); setBar(n);
+          ro2.textContent = describe(c.u, c.from, c.to);
+          await sleep(step);
+        }
+        if (!ok()) return;
+        setBar(TS.packed[s.budget]); summary();
+        anim(ro1, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+        await sleep(400);
+      }
+      return { final, play };
+    })();
+
+    const steps = [st1, st2, st3, st4];
+    function show(k) {
+      groups.forEach((g, i) => { g.style.display = i === k - 1 ? "" : "none"; });
+      descs.forEach((d, i) => { d.style.visibility = i === k - 1 ? "visible" : "hidden"; });
+      syncSeg(stepSeg, String(k), ["1", "2", "3", "4"]);
+      clear();
+    }
+    function go(k, animate) {
+      s.step = k; show(k);
+      const my = ++runTok, ok = () => live() && my === runTok;
+      groups.forEach((g) => g.querySelectorAll("*").forEach((e) => { if (e.getAnimations) e.getAnimations().forEach((a) => a.cancel()); }));
+      if (!animate || V.reduced()) { steps[k - 1].final(); return Promise.resolve(); }
+      return steps[k - 1].play(ok).then(() => { if (ok()) steps[k - 1].final(); });
+    }
+    function setBudget(k) {
+      s.budget = k; syncSeg(budSeg, k, ["16.5", "17.2", "18.76"]);
+      if (s.step !== 4) { go(4, true); return; }
+      const my = ++runTok, ok = () => live() && my === runTok;
+      st4.play(ok, true).then(() => { if (ok()) st4.final(); });
+    }
+    function stopAuto() { s.auto = (s.auto || 0) + 1; }
+    async function autoplay() {
+      stopAuto(); const my = s.auto;
+      s.seen = true;
+      for (let k = 1; k <= 4; k++) {
+        if (!live() || my !== s.auto) return;
+        await go(k, true);
+        if (!live() || my !== s.auto) return;
+        if (k < 4) await sleep(900);
+      }
+    }
+    if (s.seen || V.reduced()) go(s.step, false);
+    else {
+      show(1); st1.final();
+      groups[0].querySelectorAll("rect, text, path").forEach((e) => { e.style.opacity = "0"; });
+      V.onVisible(body, () => {
+        if (!live()) return;
+        groups[0].querySelectorAll("rect, text, path").forEach((e) => { e.style.opacity = ""; });
+        autoplay();
+      });
+    }
   });
 })();

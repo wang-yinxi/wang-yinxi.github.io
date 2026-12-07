@@ -168,37 +168,42 @@
 
 <h2 id="s-bptt" data-toc="TASA: backpropagate">Why not just backpropagate?</h2>
 <p>Rolling out works, but it has a clumsy core: each of its 96 candidates is compressed and rolled forward on its own. That is <strong>finite differences</strong>, nudging one parameter at a time to see how the output moves. Deep learning abandoned this long ago for a reason: one backward pass gives the effect of every parameter at once, at a cost that does not depend on how many parameters there are.</p>
-<p>And we already knew which backward pass. If the one-step score is backpropagation through time truncated to one step, the rolled score should be backpropagation through time, untruncated. So we fixed the generated tokens, ran the model forward once along a real trajectory, swept backward once, and used random projections to read off how every layer at every precision moves the final error: a trajectory Fisher. Allocating bits from it is the method we call <strong>TASA</strong>, trajectory-accumulated sensitivity allocation.</p>
+<p>And we already knew which backward pass. If the one-step score is backpropagation through time truncated to one step, the rolled score should be backpropagation through time, untruncated. So we fixed the generated tokens, ran the model forward once along a real trajectory, and swept backward from random probes of the output to read off how every layer at every precision moves the final error: a trajectory Fisher. Its cost does not grow with the number of candidates. Allocating bits from it is the method we call <strong>TASA</strong>, trajectory-accumulated sensitivity allocation.</p>
 
 <figure class="fig wide" id="fig-bptt"><div class="fig-body"></div>
-<figcaption><b>Figure 15</b>One forward pass and one backward sweep through the unrolled model. The error at every token flows back through the memory and down through the layers, and the sensitivity of every unit at every precision accumulates at once; a knapsack then turns the sensitivities into a layout. Turn the truncation knob: with one step, the gradient never travels back through the memory and the layout becomes the single-step rule's; untruncated, it becomes the roll-out layout (16.5 GB budget).</figcaption></figure>
+<figcaption><b>Figure 15</b>One forward pass and a backward sweep through the unrolled model (one random probe of the output shown). The error at every token flows back through the memory and down through the layers, and the sensitivity of every unit at every precision accumulates at once; a knapsack then turns the sensitivities into a layout. Turn the truncation knob: with one step, the gradient never travels back through the memory and the layout becomes the single-step rule's; untruncated, it becomes the roll-out layout (16.5 GB budget).</figcaption></figure>
+
+<p>Spelled out, TASA takes four steps.</p>
+
+<figure class="fig wide" id="fig-tasa-steps"><div class="fig-body"></div>
+<figcaption><b>Figure 16</b>TASA, step by step. 1: the units, every layer's mixer and MLP (128 in all), each with an exact byte cost at 4, 6 and 8 bits. 2: one forward pass of the original model over the 256 fixed tokens of four real histories, after their prompts are read once. 3: an untruncated backward sweep from a random probe of the output, down through the layers and back through the memory, gives every unit's sensitivity at every precision. 4: a knapsack picks the bits for every unit within the byte budget. Click a step to replay it, or pick a budget.</figcaption></figure>
 
 <p><strong>It works, and the analogy holds literally.</strong> The derivative ranks candidates like the individually rolled runs, at a correlation above 0.98, and with the same knapsack it returns the roll-outs' exact layout at four of five budgets. Truncated to one step, it returns the single-step rule's exact layout at all four budgets where that rule was frozen. One knob, the truncation length, moves the allocator between the two rules. Splitting the error along the way, 82% of it travels through the memory, matching the swap experiment by an independent method.</p>
-<p><strong>It is also faster, and that makes it better.</strong> Finite differences pay for every candidate; backpropagation pays once. Reaching the same layout cost 119 GPU-minutes by rolling out and 40 by differentiating, and refining the units from four-layer groups to single layers costs the derivative nothing extra.</p>
+<p><strong>It is also faster, and that makes it better.</strong> Finite differences pay for every candidate; backpropagation's cost does not depend on how many candidates there are. Reaching the same layout cost 119 GPU-minutes by rolling out and 40 by differentiating, and refining the units from four-layer groups to single layers costs the derivative nothing extra.</p>
 
 <figure class="fig wide" id="fig-diff"><div class="fig-body"></div>
-<figcaption><b>Figure 16</b>Left: GPU-minutes to obtain one layout as the number of candidates grows; drag to see where finite differences and the derivative cross. Right: at equal bytes, the error of four-layer groups versus per-layer allocation (eight real long histories; hover for the four unseen tasks).</figcaption></figure>
+<figcaption><b>Figure 17</b>Left: GPU-minutes to obtain one layout as the number of candidates grows; drag to see where finite differences and the derivative cross. Right: at equal bytes, the error of four-layer groups versus per-layer allocation (eight real long histories; hover for the four unseen tasks).</figcaption></figure>
 <aside class="sidenote">Part of the time saved comes from replacing token-by-token roll-outs with parallel computation, which one-at-a-time perturbation can also use: optimized that way, it takes 13 minutes at four-layer granularity, faster than the derivative, and is about even per layer. The derivative's real advantage is that its cost does not grow with the number of candidates.</aside>
 
 <p>With per-layer allocation, the error drops by another 8–10% at the tighter 16.5 and 17.2 GB budgets (13% on unseen tasks), and ties at the deployed 18.76 GB. The layouts themselves show what changed: the derivative spends bits on individual deep layers instead of whole groups of four.</p>
 
 <figure class="fig wide" id="fig-maps"><div class="fig-body"></div>
-<figcaption><b>Figure 17</b>The layouts, layer by layer: weight statistics, the single-step rule, roll-outs over four-layer groups, and TASA, per layer. Same 16.5 GB budget for all four; the field at the top of the page is the same kind of per-layer layout, at 17.2 GB.</figcaption></figure>
+<figcaption><b>Figure 18</b>The layouts, layer by layer: weight statistics, the single-step rule, roll-outs over four-layer groups, and TASA, per layer. Same 16.5 GB budget for all four; the field at the top of the page is the same kind of per-layer layout, at 17.2 GB.</figcaption></figure>
 
 <div class="finding"><div class="tag">The method · TASA</div>
 <div class="claim">Let backpropagation through time choose the bits.</div>
-<p>Run the model forward along a real trajectory, sweep backward once, and allocate precision by how much each layer's quantization error moves the output after it has rolled through the memory. Truncate the sweep and you recover the conventional one-step rule.</p></div>
+<p>Run the model forward along a real trajectory, sweep backward from random probes of the output, and allocate precision by how much each layer's quantization error moves the output after it has rolled through the memory. Truncate the sweep and you recover the conventional one-step rule.</p></div>
 
 <p>Taken on its own, TASA's contribution is easy to state. End to end, our TASA-quantized system serves one session <strong>3.22× faster than the unquantized production deployment</strong> (BF16 weights), and it buys that speed without losing accuracy. At the deployed 18.76 GB it has <strong>1.65× less error than the usual weight-statistics allocation</strong> (1.57× on tasks it never saw), and it is the only automatic allocation that clears both long-history gates: the single-step rule matches its average error but falls three tokens short on agreement, and weight statistics miss both. Against the slower roll-outs it is just as accurate, returning the same layout at four of five budgets, while costing <strong>3× less</strong> to compute; refined to single layers, it has <strong>8–10% less error than the roll-outs</strong> at the tighter budgets (13% on unseen tasks).</p>
 
 <figure class="fig wide" id="fig-tasa-iso"><div class="fig-body"></div>
-<figcaption><b>Figure 18</b>TASA on its own. Top: end-to-end single-stream speed, the unquantized production deployment (BF16) against our TASA-quantized system. Left: at the same 18.76 GB, the error of each allocation over eight real long histories and whether it clears the two long-history gates. Right: TASA against the roll-outs it replaces, the GPU-minutes to obtain a layout and the error once allocation is refined to single layers.</figcaption></figure>
+<figcaption><b>Figure 19</b>TASA on its own. Top: end-to-end single-stream speed, the unquantized production deployment (BF16) against our TASA-quantized system. Left: at the same 18.76 GB, the error of each allocation over eight real long histories and whether it clears the two long-history gates. Right: TASA against the roll-outs it replaces, the GPU-minutes to obtain a layout and the error once allocation is refined to single layers.</figcaption></figure>
 
 <h2 id="s-total" data-toc="All together">What it adds up to</h2>
 <p>The quantized weights are the core of the final system. Around them sit two supporting pieces, each mentioned only briefly here: speculative decoding with a compressed, retrained draft model that lets each read of the weights confirm 4.5 tokens instead of 2.7 (a wrong draft guess is always rejected, so the draft can be compressed freely), and a cache that keeps the full-precision KV and the memory snapshots resident and moves them together when they must leave the GPU.</p>
 
 <figure class="fig wide" id="fig-progress"><div class="fig-body"></div>
-<figcaption><b>Figure 19</b>Single-stream speed, step by step (unseen requests, measured in pairs against production with GPUs swapped; whiskers are 95% confidence intervals). Hover a step for what it added.</figcaption></figure>
+<figcaption><b>Figure 20</b>Single-stream speed, step by step (unseen requests, measured in pairs against production with GPUs swapped; whiskers are 95% confidence intervals). Hover a step for what it added.</figcaption></figure>
 
 <p>We tried a good deal more along the way that did not make the cut: storing the KV in FP8 or FP4, skipping KV pages, a second draft pass, drafting by retrieval from the history, and cutting layers outright. The best combination we found is the one above. The final system is <strong>3.22×</strong> faster than production per stream (95% confidence interval 2.80–3.67), and 10.5× faster than plain autoregressive decoding in a separate paired run. Its KL to the original model is 0.0053, with 97.5% top-1 agreement.</p>
 
@@ -206,7 +211,7 @@
 <p>All of this was judged by a token-level ruler: how far the next-token distribution moves. Several deployments built along the way had about the same KL, 0.0051, yet solved 144, 135 and 129 of 200 robot tasks. They also differed in tool-call format and context handling, and the root cause was never fully pinned down, but it was a warning. To see how a tiny difference can matter, we took one position in one real history, changed a single word, and continued both branches with the same model and the same random numbers.</p>
 
 <figure class="fig wide" id="fig-fork"><div class="fig-body"></div>
-<figcaption><b>Figure 20</b>Left: a one-word fork; drag the output cap to see when the two lines of reasoning part. Right: 200 paired LIBERO tasks solved by deployments with similar error and by our system.</figcaption></figure>
+<figcaption><b>Figure 21</b>Left: a one-word fork; drag the output cap to see when the two lines of reasoning part. Right: 200 paired LIBERO tasks solved by deployments with similar error and by our system.</figcaption></figure>
 
 <p>Weighted by probability, such forks add only 88 words per turn at a 1,024-token cap, statistically nothing, and 12,647 at 8,192. Local uncertainty before the fork predicts them no better than chance (AUC 0.41).</p>
 
@@ -255,7 +260,7 @@
     </div>
   </div>
 
-  <figcaption id="rvCaption"><b>Figure 21</b><strong>Box carry (same room, same camera).</strong> Production freezes for 31 s before grasping, stutters across the room, and stalls while kneeling under load — triggering a real left-shoulder high-temperature alarm at 81 s and dropping the box at 84 s. Our system finishes smoothly in 22.5 s (3.86× faster).
+  <figcaption id="rvCaption"><b>Figure 22</b><strong>Box carry (same room, same camera).</strong> Production freezes for 31 s before grasping, stutters across the room, and stalls while kneeling under load — triggering a real left-shoulder high-temperature alarm at 81 s and dropping the box at 84 s. Our system finishes smoothly in 22.5 s (3.86× faster).
   </figcaption>
 </figure>
 
@@ -268,7 +273,7 @@
 <p>Looking back, the whole exploration was a climb up a ladder of rulers for "did we change the model?", each closer to what we actually care about.</p>
 
 <figure class="fig" id="fig-ladder"><div class="fig-body"></div>
-<figcaption><b>Figure 22</b>Four rulers for "did we change the model?". Click a rung to see what it can and cannot see.</figcaption></figure>
+<figcaption><b>Figure 23</b>Four rulers for "did we change the model?". Click a rung to see what it can and cannot see.</figcaption></figure>
 
 <p>Weight statistics sit at the bottom and fail. The one-step error is teacher forcing. The trajectory error, computed by backpropagation through time, catches what the memory does to an error, but its tokens are fixed, so it cannot see a one-word fork; only the robot can. The further a ruler sits from the goal, the easier it is to be fooled by it, which is the same lesson deep learning learned on its way from local surrogates to end-to-end training and, finally, to optimizing the task reward itself.</p>
 <p>On this architecture a single GPU stops a little above three times faster: compressing below 18.76 GB pushes the deep layers' error past the gate, the draft cannot be made to guess much further ahead, and the 96 queries sharing every KV page leave nothing to skip. Going further will take a different model or different hardware. But the question we started with, how many bits each layer needs, has a clean answer: ask backpropagation through time.</p>
