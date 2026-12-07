@@ -1,13 +1,15 @@
-/* Figures 9, 11, 13 and 15: teacher forcing vs free running, roll-outs one candidate at a time, one backward sweep that
-   scores every candidate, and the layouts side by side. Numbers come from window.D; anything drawn for intuition only
-   is labeled schematic. */
+/* Teacher forcing vs free running (fig-tf), roll-outs one candidate at a time (fig-tasa), one backward sweep that scores
+   every candidate (fig-bptt), the layouts side by side (fig-maps), and TASA on its own (fig-tasa-iso). Numbers come from
+   window.D or from source-commented constants; anything drawn for intuition only is labeled schematic. */
 (function () {
   const V = window.V, D = window.D;
   if (!V || !D) return;
 
   const css = `
-  #fig-tf .fe-note, #fig-tasa .fe-note, #fig-bptt .fe-note, #fig-maps .fe-note { font: 12.5px/1.6 var(--font-sans); color: var(--fg3); }
-  #fig-tf, #fig-tasa, #fig-bptt, #fig-maps { clear: right; }
+  #fig-tf .fe-note, #fig-tasa .fe-note, #fig-bptt .fe-note, #fig-maps .fe-note, #fig-tasa-iso .fe-note { font: 12.5px/1.6 var(--font-sans); color: var(--fg3); }
+  #fig-tf, #fig-tasa, #fig-bptt, #fig-maps, #fig-tasa-iso { clear: right; }
+  #fig-tasa-iso .fe-count { font-family: var(--font-mono); font-size: 19px; color: var(--fg); letter-spacing: -.02em; }
+  #fig-tasa-iso .fig-body > svg { margin-top: 12px; }
   .fe-replay { border: 1px solid var(--rule); background: transparent; color: var(--fg1); border-radius: 999px;
     font: 12.5px var(--font-sans); padding: 4px 12px; cursor: pointer; }
   .fe-replay:hover { border-color: var(--fg3); }
@@ -759,5 +761,308 @@
         reveal();
       });
     }
+  });
+
+  /* ================================================================ fig-tasa-iso: TASA on its own */
+  // Sources (SpecPilot harness, rounds/01):
+  //  - Top strip: D.progress (first and last step) and D.headline; paper/claims.md, "Flagship vs. BF16 production
+  //    (1 session/GPU, 16 held-out requests): 3.2182x [2.8018, 3.6699], 181.65 vs. 51.38 tok/s".
+  //  - Left: report.md, section A, "Does the allocation transfer to other tasks at the same byte count?", the 18.764 GB
+  //    rows of the table (four motivating = extreme histories, four prospective = unseen, all eight) and the eight-task
+  //    ratio intervals in the paragraph under it; gates from "Does future state error tell us where to spend extra
+  //    bits?" (KL <= .0085 and >= 1,492 of 1,536 matching top choices, on the four extreme histories).
+  //  - Right: tasa-gradient/README.md, section 3 (same maps at 4 of 5 budgets), 4 (per-layer units), 6 (cost).
+  const ISO = {
+    speed: { prodName: "Production, unquantized", prodSub: "BF16 weights, vLLM + MTP", oursName: "Ours, TASA-quantized", max: 200 },
+    gates: { kl: 0.0085, agree: 1492, of: 1536 },
+    alloc: [
+      { name: "TASA", inline: "= roll-out layout", sub: "backprop through time", kl8: 0.006439, w8: 3003, ratioText: "1.00×", ciText: "reference",
+        ext: [0.007241, 1499], pro: [0.005637, 1504], auto: true, note: "at this budget the derivative returns the roll-outs' exact layout" },
+      { name: "Single-step rule", sub: "clean predecessor, one step", kl8: 0.006253, w8: 2991, ratioText: "0.97×", ciText: "[0.915, 1.032]",
+        ratioTip: "0.971× [0.915, 1.032]", ext: [0.007273, 1489], pro: [0.005234, 1502], auto: true },
+      { name: "Weight statistics", sub: "diagonal sensitivity", kl8: 0.010625, w8: 2970, ratioText: "1.65×", ciText: "[1.46, 1.88]",
+        ratioTip: "1.650× [1.459, 1.884]", ext: [0.012402, 1479], pro: [0.008848, 1491], auto: true },
+      { name: "State readout", sub: "incoming recurrent state", kl8: 0.011419, w8: 2962, ratioText: "1.77×", ciText: "[1.61, 2.00]",
+        ratioTip: "1.773× [1.606, 2.001]", ext: [0.013048, 1477], pro: [0.009790, 1485], auto: true },
+      { name: "Hand-tuned layout", sub: "deployed · not automatic", kl8: 0.006602, w8: 2993, ratioText: "1.03×", ciText: "",
+        ratioTip: "1.025×", ext: [0.007219, 1497], pro: [0.005984, 1496], auto: false, note: "chosen by hand, not produced by an allocator" }
+    ],
+    cost: { rollouts: 119.43, tasa: 39.9, same: "4 of 5" },
+    refine: [   // roll-outs (four-layer groups) vs TASA per layer, at the roll-outs' exact bytes and W6 count
+      { gb: "16.5", all: [0.011139, 0.010248], wins: [2964, 2970], ci: [1.020, 1.154], ratio: 1.087, unseen: [0.009776, 0.008527], uR: "1.146 [1.090, 1.187]" },
+      { gb: "17.2", all: [0.009321, 0.008425], wins: [2976, 2984], ci: [1.068, 1.155], ratio: 1.106, unseen: [0.008148, 0.007049], uR: "1.156 [1.112, 1.233]" },
+      { gb: "18.76", all: [0.006439, 0.006426], wins: [3003, 2996], ci: [0.951, 1.053], ratio: 1.002, unseen: [0.005637, 0.005875], uR: "0.960 [0.885, 1.003]" }
+    ]
+  };
+
+  V.register("fig-tasa-iso", (body, s) => {
+    const W = widthOf(body, 960), narrow = W < 600, stack = W < 940, topNarrow = W < 760;
+    const gen = (s.gen = (s.gen || 0) + 1);
+    const live = () => gen === s.gen;
+    const C = V.color, A = ISO.alloc, G = ISO.gates;
+    const prod = D.progress[0], ours = D.progress[D.progress.length - 1], HL = D.headline;
+    const seen = (s.seen = s.seen || {});
+    const sections = [];
+    const ctr = V.controls(body);
+    replayBtn(ctr, () => { if (live()) sections.forEach((sec) => sec.run()); });
+
+    function makeSection(keys, h, label) {
+      const sec = { keys, svg: V.canvas(body, W, h, label), marks: [], steps: [], token: 0 };
+      sec.run = () => {
+        const my = ++sec.token, ok = () => live() && my === sec.token;
+        sec.marks.forEach((m) => { cancel(m); m.style.opacity = ""; });
+        sec.steps.forEach((f) => f(ok));
+        keys.forEach((k) => { seen[k] = true; });
+      };
+      sections.push(sec);
+      return sec;
+    }
+    const mk = (sec, el) => { sec.marks.push(el); return el; };
+    const fb = (el, origin) => { el.style.transformBox = "fill-box"; el.style.transformOrigin = origin || "left center"; return el; };
+    const fadeIn = (el, delay, duration = 500) => anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration, delay });
+    const pop = (el, delay) => anim(fb(el, "center"), [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }], { duration: 380, delay });
+    function count(ok, el, from, to, fmt, ms, delay, linear, onStep) {
+      const set = (v, end) => { el.textContent = fmt(v); if (onStep) onStep(v, end); };
+      if (V.reduced()) { set(to, true); return; }
+      set(from, false);
+      const t0 = performance.now() + delay;
+      const tick = (now) => {
+        if (!ok()) return;
+        const t = V.clamp((now - t0) / ms, 0, 1), e = linear ? t : 1 - Math.pow(1 - t, 3);
+        set(from + (to - from) * e, t >= 1);
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    // a bar that grows from its left end with its value label riding on the end
+    const ride = (bar, label, x0, pxPer, to, gap) => (v, end) => {
+      fb(bar).style.transform = end ? "" : `scaleX(${Math.max(0, v / to)})`;
+      label.setAttribute("x", x0 + v * pxPer + gap);
+    };
+    const hit = (g, x, y, w, h, tip) => V.hover(V.svg("rect", { x, y, width: w, height: h, fill: "transparent" }, g), tip);
+    const tok = (v) => `${v.toFixed(1)} tok/s`;
+    const kl6 = (v) => v.toFixed(6);
+
+    /* ---------------- top strip: end to end */
+    {
+      const h = topNarrow ? 206 : 132;
+      const sec = makeSection(["top"], h, `End-to-end single-stream speed: production ${tok(prod.tok)}, ours ${tok(ours.tok)}; ${HL.gain.toFixed(2)} times faster, 95% interval ${HL.ci[0].toFixed(2)} to ${HL.ci[1].toFixed(2)}`);
+      const g = sec.svg;
+      V.text(g, 0, 14, "End-to-end single-stream speed", { "font-size": 13.5, "font-weight": 600 });
+      V.text(g, 0, 31, topNarrow ? "held-out requests, in pairs, GPUs swapped" : "tokens per second · held-out requests, measured in pairs with GPUs swapped", { class: "muted", "font-size": 11.5 });
+      const rows = [
+        { name: ISO.speed.prodName, sub: ISO.speed.prodSub, v: prod.tok, fill: C.base },
+        { name: ISO.speed.oursName, sub: "", v: ours.tok, fill: C.ours }
+      ];
+      const bx = topNarrow ? 0 : 206, bigW = topNarrow ? 0 : 272;
+      const bw = topNarrow ? W - 84 : W - bx - bigW - 96;
+      const els = rows.map((r, i) => {
+        const top = topNarrow ? 44 + i * 58 : 46 + i * 40;
+        V.text(g, 0, top + 12, r.name, { "font-size": 12.5, "font-weight": 600 });
+        if (r.sub) V.text(g, 0, top + 27, r.sub, { class: "muted", "font-size": 11 });
+        const by = topNarrow ? top + (r.sub ? 33 : 19) : top + 1, bh = topNarrow ? 12 : 16, w = r.v / ISO.speed.max * bw;
+        const bar = mk(sec, V.hbar(g, bx, by, w, bh, r.fill, 3));
+        const val = mk(sec, V.text(g, bx + w + 7, by + bh - (topNarrow ? 1.5 : 3.5), tok(r.v), { class: "mono", "font-size": 12 }));
+        hit(g, 0, top - 2, bx + w + 80, topNarrow ? (r.sub ? 48 : 34) : 34,
+          `<b>${r.name}</b>${r.sub ? ` · ${r.sub}` : ""}<br><span class="mono">${r.v.toFixed(2)}</span> tokens/s, one stream<br><span class="k">held-out requests, measured in pairs with GPUs swapped</span>`);
+        return { bar, val, v: r.v, px: bw / ISO.speed.max };
+      });
+      const bigX = topNarrow ? 0 : W - bigW, bigY = topNarrow ? 190 : 92, fsz = topNarrow ? 34 : 40, lx = bigX + (topNarrow ? 110 : 128);
+      const big = mk(sec, V.text(g, bigX, bigY, `${HL.gain.toFixed(2)}×`, { class: "mono", "font-size": fsz, "letter-spacing": "-.02em", style: `fill:${C.ours}` }));
+      const bigLab = mk(sec, V.text(g, lx, bigY - (topNarrow ? 16 : 20), "faster end to end", { "font-size": 13.5, "font-weight": 600 }));
+      const bigCi = mk(sec, V.text(g, lx, bigY - (topNarrow ? 0 : 3), `95% interval ${HL.ci[0].toFixed(2)}–${HL.ci[1].toFixed(2)}`, { class: "muted", "font-size": 11.5 }));
+      hit(g, bigX, bigY - fsz, topNarrow ? W : bigW, fsz + 8,
+        `<b>${ours.gain.toFixed(4)}× faster end to end</b><br>95% interval ${HL.ci[0].toFixed(2)}–${HL.ci[1].toFixed(2)}<br><span class="k">paired gain over held-out requests, one stream, against production with GPUs swapped</span>`);
+      V.svg("line", { x1: 0, x2: W, y1: h - 1, y2: h - 1, stroke: C.rule, "stroke-width": 1 }, g);
+      sec.steps.push((ok) => {
+        els.forEach((e, i) => {
+          fadeIn(e.val, 120 + i * 140, 300);
+          count(ok, e.val, 0, e.v, tok, 1100, 120 + i * 140, false, ride(e.bar, e.val, bx, e.px, e.v, 7));
+        });
+        fadeIn(big, 1050, 500);
+        count(ok, big, 1, HL.gain, (v) => `${v.toFixed(2)}×`, 900, 1050);
+        fadeIn(bigLab, 1350); fadeIn(bigCi, 1600);
+      });
+    }
+
+    /* ---------------- left: same bytes, different allocators */
+    const L = narrow
+      ? { w: W, head: 84, rowH: 64, sep: 14, nameX: 6, bx0: 6, bmax: W - 76 }
+      : { w: 610, head: 94, rowH: 40, sep: 16, nameX: 10, bx0: 188, bmax: 118, ratioX: 368, gA: 488, gB: 570 };
+    const rowTop = (i) => L.head + i * L.rowH + (i === 4 ? L.sep : 0);
+    const leftBottom = rowTop(4) + L.rowH, leftH = leftBottom + 22;
+    const sxL = (v) => v / 0.012 * L.bmax;
+    const RX = 646, RH = 292, rw = stack ? Math.min(W, 560) : W - RX;
+    const panels = stack ? null : makeSection(["left", "right"], Math.max(leftH, RH) + 6, "Same 18.76 GB, different allocators; and TASA against the roll-outs it replaces");
+    const left = panels || makeSection(["left"], leftH, "Same 18.76 GB, different allocators: mean KL over eight long histories and the two long-history gates");
+    {
+      const sec = left, g = V.svg("g", {}, sec.svg);
+      V.text(g, 0, 14, "Same 18.76 GB, different allocators", { "font-size": 13.5, "font-weight": 600 });
+      if (narrow) {
+        V.text(g, 0, 30, "mean KL over eight real long histories · lower is better", { class: "muted", "font-size": 11 });
+        V.text(g, 0, 51, "Gates, on the 4 extreme histories:", { "font-size": 11, "font-weight": 600, style: `fill:${C.fg1}` });
+        V.text(g, 0, 66, "A  KL ≤ 0.0085 · B  ≥ 1,492 of 1,536 top tokens match", { class: "muted", "font-size": 10.5 });
+      } else {
+        V.text(g, 0, 31, "mean full-vocabulary KL over eight real long histories · lower is better", { class: "muted", "font-size": 11.5 });
+        V.text(g, (L.gA + L.gB) / 2, 48, "on the 4 extreme histories", { class: "muted", "font-size": 10.5, "text-anchor": "middle" });
+        [["Gate A", "KL ≤ 0.0085", L.gA, "<b>Gate A</b><br>KL ≤ 0.0085 on the four extreme long histories (1,536 positions)"],
+         ["Gate B", "≥ 1,492 match", L.gB, "<b>Gate B</b><br>at least 1,492 of 1,536 top tokens matching the original model, on the same four histories"]].forEach(([a, b, x, tip]) => {
+          V.text(g, x, 65, a, { "font-size": 11, "font-weight": 600, "text-anchor": "middle", style: `fill:${C.fg1}` });
+          V.text(g, x, 79, b, { class: "muted", "font-size": 10.5, "text-anchor": "middle" });
+          hit(g, x - 36, 54, 72, 30, tip);
+        });
+        V.text(g, L.bx0, 79, "mean KL", { class: "muted", "font-size": 10.5 });
+        V.text(g, L.ratioX, 79, "÷ TASA", { class: "muted", "font-size": 10.5 });
+      }
+      const sepY = rowTop(4) - L.sep / 2 - 5;
+      V.svg("line", { x1: 0, x2: L.w, y1: sepY, y2: sepY, stroke: C.rule, "stroke-dasharray": "3 3" }, g);
+      const rowsEls = [];
+      A.forEach((a, i) => {
+        const t = rowTop(i), tasa = i === 0, hand = !a.auto;
+        const passA = a.ext[0] <= G.kl, passB = a.ext[1] >= G.agree;
+        const band = tasa ? mk(sec, V.svg("rect", { x: 0, y: t - 6, width: L.w, height: L.rowH - 2, rx: 6, fill: C.ours, "fill-opacity": 0.08 }, g)) : null;
+        const nm = V.text(g, L.nameX, t + 12, a.name, { "font-size": 13, "font-weight": 600 });
+        if (a.inline) { const ts = V.svg("tspan", { class: "muted", "font-size": 11, "font-weight": 400, dx: 6 }, nm); ts.textContent = a.inline; }
+        const by = narrow ? t + 19 : t + 2, bh = narrow ? 11 : 13, w = sxL(a.kl8);
+        const bar = mk(sec, V.hbar(g, L.bx0, by, w, bh, tasa ? C.ours : C.base, 3,
+          hand ? { "fill-opacity": 0.3, stroke: C.fg3, "stroke-width": 1, "stroke-dasharray": "3 2" } : {}));
+        const val = mk(sec, V.text(g, L.bx0 + w + 6, by + bh - 2, kl6(a.kl8), { class: "mono", "font-size": 11.5 }));
+        const ratioEls = [];
+        if (narrow) {
+          V.text(g, L.w - 6, t + 49, a.sub, { class: "muted", "font-size": 11, "text-anchor": "end" });
+          const rt = V.text(g, L.w - 6, t + 12, a.ratioText, { class: "mono", "font-size": 11.5, "text-anchor": "end" });
+          if (a.ciText) { const ts = V.svg("tspan", { class: tasa ? "muted" : "", "font-size": 10.5, dx: 5, style: `fill:${C.fg3}` }, rt); ts.textContent = a.ciText; }
+          ratioEls.push(mk(sec, rt));
+        } else {
+          V.text(g, L.nameX, t + 27, a.sub, { class: "muted", "font-size": 11 });
+          ratioEls.push(mk(sec, V.text(g, L.ratioX, t + 13, a.ratioText, { class: "mono", "font-size": 12.5 })));
+          if (a.ciText) ratioEls.push(mk(sec, V.text(g, L.ratioX, t + 27, a.ciText, { class: tasa ? "muted" : "mono", "font-size": 10.5, style: `fill:${C.fg3}` })));
+        }
+        const rowTip = `<b>${a.name}</b> · ${a.sub}<br>mean KL, 8 long histories <span class="mono">${kl6(a.kl8)}</span> · ${V.int(a.w8)} of 3,072 top tokens match<br>` +
+          (tasa ? "the reference for the ratios" : `÷ TASA <span class="mono">${a.ratioTip}</span>${a.ciText ? " (95% interval)" : ""}`) +
+          `<br><span class="k">4 extreme histories ${kl6(a.ext[0])} · 4 unseen ${kl6(a.pro[0])}</span>${a.note ? `<br><span class="k">${a.note}</span>` : ""}`;
+        hit(g, 0, t - 6, narrow ? L.w : L.gA - 38, L.rowH - 2, rowTip);
+        const badge = (x, y, bw, pass, txt, tip) => {
+          const b = V.svg("g", {}, g);
+          const col = pass ? C.good : C.bad;
+          V.svg("rect", { x, y, width: bw, height: 18, rx: 9, fill: col, "fill-opacity": 0.14 }, b);
+          V.text(b, x + bw / 2, y + 12.6, txt, { class: "mono", "font-size": 10.5, "text-anchor": "middle", style: `fill:${col}` });
+          V.hover(b, tip);
+          return mk(sec, b);
+        };
+        const mark = (p) => (p ? "✓" : "✗");
+        const tipA = `<b>Gate A · ${a.name}</b><br>KL on the four extreme long histories <span class="mono">${kl6(a.ext[0])}</span><br>needs ≤ 0.0085 → ${passA ? "passes" : "misses"}`;
+        const tipB = `<b>Gate B · ${a.name}</b><br>top tokens matching <span class="mono">${V.int(a.ext[1])}</span> of 1,536<br>needs ≥ 1,492 → ${passB ? "passes" : `misses by ${G.agree - a.ext[1]}`}`;
+        const klA = a.ext[0].toFixed(5), nB = V.int(a.ext[1]);
+        const bA = narrow ? badge(6, t + 36, 80, passA, `A ${mark(passA)} ${klA}`, tipA) : badge(L.gA - 33, t + 1, 66, passA, `${mark(passA)} ${klA}`, tipA);
+        const bB = narrow ? badge(92, t + 36, 80, passB, `B ${mark(passB)} ${nB}`, tipB) : badge(L.gB - 33, t + 1, 66, passB, `${mark(passB)} ${nB}`, tipB);
+        const short = !passB && G.agree - a.ext[1] <= 5 && !narrow
+          ? mk(sec, V.text(g, L.gB, t + 31, `${G.agree - a.ext[1]} short`, { "font-size": 10.5, "text-anchor": "middle", style: `fill:${C.bad}` })) : null;
+        rowsEls.push({ band, bar, val, ratioEls, bA, bB, short, v: a.kl8 });
+      });
+      let ref = null;
+      if (!narrow) {
+        const x = L.bx0 + sxL(A[0].kl8);
+        ref = mk(sec, V.svg("line", { x1: x, x2: x, y1: L.head - 8, y2: leftBottom - 4, stroke: C.ours, "stroke-width": 1, "stroke-dasharray": "2 3", "stroke-opacity": 0.6 }, g));
+        hit(g, x - 3, L.head - 8, 6, leftBottom - L.head + 4, `<b>TASA's mean KL</b> <span class="mono">${kl6(A[0].kl8)}</span><br><span class="k">the dashed line, for comparing the other bars</span>`);
+      }
+      [0, 0.004, 0.008, 0.012].forEach((v) => V.text(g, L.bx0 + sxL(v), leftBottom + 10, v === 0 ? "0" : v.toFixed(3), { class: "faint", "font-size": 10.5, "text-anchor": v === 0 ? "start" : "middle" }));
+      sec.steps.push((ok) => {
+        rowsEls.forEach((e, i) => {
+          const d = 100 + i * 110;
+          fadeIn(e.val, d, 300); count(ok, e.val, 0, e.v, kl6, 650, d, false, ride(e.bar, e.val, L.bx0, L.bmax / 0.012, e.v, 6));
+          e.ratioEls.forEach((r) => fadeIn(r, 600 + i * 110, 450));
+          pop(e.bA, 1100 + i * 90);
+          pop(e.bB, 1550 + i * 90);
+          if (e.short) fadeIn(e.short, 2050, 400);
+          if (e.band) fadeIn(e.band, 2150, 700);
+        });
+        if (ref) fadeIn(ref, 800, 500);
+      });
+    }
+    /* readouts under the left panel */
+    const ro = V.el("div", { class: "controls", style: "margin-top:4px;gap:6px 28px" }, body);
+    const roEls = [
+      [`<span class="fe-count" style="color:var(--c-ours)">TASA</span>`, "is the only automatic allocator that clears both gates; the hand-tuned layout clears them too, but was chosen by hand"],
+      [`<span class="fe-count">0.97×</span>`, "the single-step rule's mean error relative to TASA's (interval 0.915–1.032): about the same, but 3 matching tokens short of gate B"]
+    ].map(([big, small]) => mk(left, V.el("span", { style: "display:inline-flex;align-items:baseline;gap:9px;max-width:100%" }, ro, `${big}<span class="fe-note">${small}</span>`)));
+    left.steps.push(() => { roEls.forEach((el, i) => fadeIn(el, 2300 + i * 150, 600)); });
+
+    /* ---------------- right: TASA vs roll-outs */
+    const right = panels || makeSection(["right"], RH, "TASA against the roll-outs: GPU-minutes to obtain a layout, and the error once allocation is refined to single layers");
+    {
+      const sec = right, g = V.svg("g", { transform: `translate(${stack ? 0 : RX},0)` }, sec.svg);
+      const base = stack ? 0 : 500;
+      V.text(g, 0, 14, "TASA vs roll-outs", { "font-size": 13.5, "font-weight": 600 });
+      V.text(g, 0, 36, "GPU-minutes to obtain a layout", { "font-size": 12, "font-weight": 600, style: `fill:${C.fg1}` });
+      const cx0 = 72, cw = rw - cx0 - 46, csx = (v) => v / 120 * cw;
+      const race = [
+        { name: "Roll-outs", v: ISO.cost.rollouts, fill: C.base,
+          tip: `<b>Roll-outs</b><br><span class="mono">${ISO.cost.rollouts.toFixed(2)}</span> GPU-minutes to obtain a layout<br><span class="k">96 candidates (32 four-layer units × 3 precisions), each rolled out on its own over four calibration histories</span>` },
+        { name: "TASA", v: ISO.cost.tasa, fill: C.ours,
+          tip: `<b>TASA</b><br><span class="mono">${ISO.cost.tasa.toFixed(1)}</span> GPU-minutes to obtain a layout<br><span class="k">one forward pass and one backward sweep over the same four histories score every layer at every precision; same layout as the roll-outs at ${ISO.cost.same} budgets</span>` }
+      ].map((r, i) => {
+        const y = 46 + i * 22;
+        V.text(g, 0, y + 10.5, r.name, { "font-size": 12 });
+        const bar = mk(sec, V.hbar(g, cx0, y, csx(r.v), 13, r.fill, 3));
+        const val = mk(sec, V.text(g, cx0 + csx(r.v) + 6, y + 11, r.v.toFixed(1), { class: "mono", "font-size": 11.5 }));
+        hit(g, 0, y - 4, rw, 21, r.tip);
+        return { bar, val, v: r.v };
+      });
+      const ratio = ISO.cost.rollouts / ISO.cost.tasa;
+      const ch = mk(sec, V.text(g, 0, 112, ""));
+      const t1 = V.svg("tspan", { class: "mono", "font-size": 20, style: `fill:${C.ours}` }, ch); t1.textContent = `${ratio.toFixed(1)}×`;
+      const t2 = V.svg("tspan", { "font-size": 13, "font-weight": 600, dx: 7 }, ch); t2.textContent = "cheaper";
+      const t3 = V.svg("tspan", { class: "muted", "font-size": 11.5, dx: 8 }, ch); t3.textContent = `· same layout at ${ISO.cost.same} budgets`;
+      hit(g, 0, 92, rw, 26, `<b>${ISO.cost.rollouts.toFixed(2)} ÷ ${ISO.cost.tasa.toFixed(1)} = ${ratio.toFixed(2)}×</b><br><span class="k">GPU-minutes on the same four calibration histories</span>`);
+
+      V.text(g, 0, 150, "Error once refined to single layers", { "font-size": 12, "font-weight": 600, style: `fill:${C.fg1}` });
+      V.svg("circle", { cx: 4, cy: 164, r: 4, fill: C.base }, g);
+      V.text(g, 13, 168, "roll-outs, four-layer groups", { class: "muted", "font-size": 11 });
+      V.svg("circle", { cx: 184, cy: 164, r: 4, fill: C.ours }, g);
+      V.text(g, 193, 168, "TASA, per layer", { class: "muted", "font-size": 11 });
+      const dx0 = 66, dx1 = rw - 50, dsx = V.scale(0.0058, 0.0116, dx0, dx1);
+      [0.006, 0.008, 0.010].forEach((v) => {
+        V.svg("line", { x1: dsx(v), x2: dsx(v), y1: 180, y2: 256, stroke: C.rule, "stroke-width": 1 }, g);
+        V.text(g, dsx(v), 270, v.toFixed(3), { class: "faint", "font-size": 10.5, "text-anchor": "middle" });
+      });
+      V.text(g, 0, 288, "mean KL, eight long histories · lower is better", { class: "muted", "font-size": 10.5 });
+      const pctTxt = (a, b) => { const p = Math.round((b / a - 1) * 100); return `${p < 0 ? "−" : "+"}${Math.abs(p)}%`; };
+      const dumb = ISO.refine.map((r, i) => {
+        const y = 192 + i * 26, xa = dsx(r.all[0]), xb = dsx(r.all[1]), tie = r.ci[0] <= 1;
+        V.text(g, 0, y + 4, `${r.gb} GB`, { "font-size": 12 });
+        const line = Math.abs(xa - xb) > 3 ? mk(sec, V.svg("path", { d: `M ${xa} ${y} H ${xb}`, stroke: C.ours, "stroke-width": 2, "stroke-opacity": 0.45, fill: "none", pathLength: 1, "stroke-dasharray": 1 }, g)) : null;
+        const near = Math.abs(xa - xb) < 7;   // a tie: draw the roll-outs dot as a ring around TASA's
+        const ga = mk(sec, V.svg("circle", near ? { cx: xa, cy: y, r: 7, fill: "none", stroke: C.base, "stroke-width": 1.6 } : { cx: xa, cy: y, r: 4.5, fill: C.base }, g));
+        const gb = mk(sec, V.svg("circle", { cx: xb, cy: y, r: 4.5, fill: C.ours, stroke: C.bg, "stroke-width": 1 }, g));
+        const lab = mk(sec, V.text(g, rw, y + 4, tie ? "tie" : pctTxt(r.all[0], r.all[1]), { "font-size": 12.5, "font-weight": tie ? 400 : 600, "text-anchor": "end", style: `fill:${tie ? C.fg3 : C.ours}` }));
+        hit(g, 0, y - 12, rw, 24,
+          `<b>${r.gb} GB${r.gb === "18.76" ? " (the deployed budget)" : ""}</b><br>8 histories: roll-outs <span class="mono">${kl6(r.all[0])}</span> → TASA per layer <span class="mono">${kl6(r.all[1])}</span> (${tie ? "tie" : pctTxt(r.all[0], r.all[1])})` +
+          `<br>roll-outs ÷ TASA <span class="mono">${r.ratio.toFixed(3)}</span> [${r.ci[0].toFixed(3)}, ${r.ci[1].toFixed(3)}]<br>top tokens matching ${V.int(r.wins[0])} → ${V.int(r.wins[1])} of 3,072` +
+          `<br><span class="k">4 unseen tasks: ${kl6(r.unseen[0])} → ${kl6(r.unseen[1])} (${pctTxt(r.unseen[0], r.unseen[1])}), ratio ${r.uR}</span>`);
+        return { line, ga, gb, lab, shift: xa - xb };
+      });
+      sec.steps.push((ok) => {
+        const msPer = 2200 / ISO.cost.rollouts;
+        race.forEach((e) => {
+          fadeIn(e.val, base, 200);
+          count(ok, e.val, 0, e.v, (v) => v.toFixed(1), e.v * msPer, base, true, ride(e.bar, e.val, cx0, cw / 120, e.v, 6));
+        });
+        fadeIn(ch, base + 2300, 600);
+        dumb.forEach((e, i) => {
+          const d = base + 2500 + i * 200;
+          fadeIn(e.ga, d, 300);
+          if (e.line) anim(e.line, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, delay: d + 250 });
+          anim(e.gb, [{ opacity: 0, transform: `translateX(${e.shift}px)` }, { opacity: 1, transform: "none" }], { duration: 650, delay: d + 250 });
+          fadeIn(e.lab, d + 900, 400);
+        });
+      });
+    }
+
+    sections.forEach((sec) => {
+      if (V.reduced() || sec.keys.every((k) => seen[k])) return;   // already seen: draw the final state
+      sec.marks.forEach((m) => { m.style.opacity = "0"; });
+      V.onVisible(sec.svg, () => { if (live()) sec.run(); });
+    });
   });
 })();

@@ -189,19 +189,24 @@
 <div class="claim">Let backpropagation through time choose the bits.</div>
 <p>Run the model forward along a real trajectory, sweep backward once, and allocate precision by how much each layer's quantization error moves the output after it has rolled through the memory. Truncate the sweep and you recover the conventional one-step rule.</p></div>
 
+<p>Taken on its own, TASA's contribution is easy to state. End to end, our TASA-quantized system serves one session <strong>3.22× faster than the unquantized production deployment</strong> (BF16 weights), and it buys that speed without losing accuracy. At the deployed 18.76 GB it has <strong>1.65× less error than the usual weight-statistics allocation</strong> (1.57× on tasks it never saw), and it is the only automatic allocation that clears both long-history gates: the single-step rule matches its average error but falls three tokens short on agreement, and weight statistics miss both. Against the slower roll-outs it is just as accurate, returning the same layout at four of five budgets, while costing <strong>3× less</strong> to compute; refined to single layers, it has <strong>8–10% less error than the roll-outs</strong> at the tighter budgets (13% on unseen tasks).</p>
+
+<figure class="fig wide" id="fig-tasa-iso"><div class="fig-body"></div>
+<figcaption><b>Figure 18</b>TASA on its own. Top: end-to-end single-stream speed, the unquantized production deployment (BF16) against our TASA-quantized system. Left: at the same 18.76 GB, the error of each allocation over eight real long histories and whether it clears the two long-history gates. Right: TASA against the roll-outs it replaces, the GPU-minutes to obtain a layout and the error once allocation is refined to single layers.</figcaption></figure>
+
 <h2 id="s-total" data-toc="All together">What it adds up to</h2>
 <p>The quantized weights are the core of the final system. Around them sit two supporting pieces, each mentioned only briefly here: speculative decoding with a compressed, retrained draft model that lets each read of the weights confirm 4.5 tokens instead of 2.7 (a wrong draft guess is always rejected, so the draft can be compressed freely), and a cache that keeps the full-precision KV and the memory snapshots resident and moves them together when they must leave the GPU.</p>
 
 <figure class="fig wide" id="fig-progress"><div class="fig-body"></div>
-<figcaption><b>Figure 18</b>Single-stream speed, step by step (unseen requests, measured in pairs against production with GPUs swapped; whiskers are 95% confidence intervals). Hover a step for what it added.</figcaption></figure>
+<figcaption><b>Figure 19</b>Single-stream speed, step by step (unseen requests, measured in pairs against production with GPUs swapped; whiskers are 95% confidence intervals). Hover a step for what it added.</figcaption></figure>
 
-<p>The final system is <strong>3.22×</strong> faster than production per stream (95% confidence interval 2.80–3.67), and 10.5× faster than plain autoregressive decoding in a separate paired run. Its KL to the original model is 0.0053, with 97.5% top-1 agreement.</p>
+<p>We tried a good deal more along the way that did not make the cut: storing the KV in FP8 or FP4, skipping KV pages, a second draft pass, drafting by retrieval from the history, and cutting layers outright. The best combination we found is the one above. The final system is <strong>3.22×</strong> faster than production per stream (95% confidence interval 2.80–3.67), and 10.5× faster than plain autoregressive decoding in a separate paired run. Its KL to the original model is 0.0053, with 97.5% top-1 agreement.</p>
 
 <h2 id="s-robot" data-toc="Did the robot notice?">Did the robot notice?</h2>
 <p>All of this was judged by a token-level ruler: how far the next-token distribution moves. Several deployments built along the way had about the same KL, 0.0051, yet solved 144, 135 and 129 of 200 robot tasks. They also differed in tool-call format and context handling, and the root cause was never fully pinned down, but it was a warning. To see how a tiny difference can matter, we took one position in one real history, changed a single word, and continued both branches with the same model and the same random numbers.</p>
 
 <figure class="fig wide" id="fig-fork"><div class="fig-body"></div>
-<figcaption><b>Figure 19</b>Left: a one-word fork; drag the output cap to see when the two lines of reasoning part. Right: 200 paired LIBERO tasks solved by deployments with similar error and by our system.</figcaption></figure>
+<figcaption><b>Figure 20</b>Left: a one-word fork; drag the output cap to see when the two lines of reasoning part. Right: 200 paired LIBERO tasks solved by deployments with similar error and by our system.</figcaption></figure>
 
 <p>Weighted by probability, such forks add only 88 words per turn at a 1,024-token cap, statistically nothing, and 12,647 at 8,192. Local uncertainty before the fork predicts them no better than chance (AUC 0.41).</p>
 
@@ -250,7 +255,7 @@
     </div>
   </div>
 
-  <figcaption id="rvCaption"><b>Figure 20</b><strong>Box carry (same room, same camera).</strong> Production freezes for 31 s before grasping, stutters across the room, and stalls while kneeling under load — triggering a real left-shoulder high-temperature alarm at 81 s and dropping the box at 84 s. Our system finishes smoothly in 22.5 s (3.86× faster).
+  <figcaption id="rvCaption"><b>Figure 21</b><strong>Box carry (same room, same camera).</strong> Production freezes for 31 s before grasping, stutters across the room, and stalls while kneeling under load — triggering a real left-shoulder high-temperature alarm at 81 s and dropping the box at 84 s. Our system finishes smoothly in 22.5 s (3.86× faster).
   </figcaption>
 </figure>
 
@@ -263,7 +268,7 @@
 <p>Looking back, the whole exploration was a climb up a ladder of rulers for "did we change the model?", each closer to what we actually care about.</p>
 
 <figure class="fig" id="fig-ladder"><div class="fig-body"></div>
-<figcaption><b>Figure 21</b>Four rulers for "did we change the model?". Click a rung to see what it can and cannot see.</figcaption></figure>
+<figcaption><b>Figure 22</b>Four rulers for "did we change the model?". Click a rung to see what it can and cannot see.</figcaption></figure>
 
 <p>Weight statistics sit at the bottom and fail. The one-step error is teacher forcing. The trajectory error, computed by backpropagation through time, catches what the memory does to an error, but its tokens are fixed, so it cannot see a one-word fork; only the robot can. The further a ruler sits from the goal, the easier it is to be fooled by it, which is the same lesson deep learning learned on its way from local surrogates to end-to-end training and, finally, to optimizing the task reward itself.</p>
 <p>On this architecture a single GPU stops a little above three times faster: compressing below 18.76 GB pushes the deep layers' error past the gate, the draft cannot be made to guess much further ahead, and the 96 queries sharing every KV page leave nothing to skip. Going further will take a different model or different hardware. But the question we started with, how many bits each layer needs, has a clean answer: ask backpropagation through time.</p>
