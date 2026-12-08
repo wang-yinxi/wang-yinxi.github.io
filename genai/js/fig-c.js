@@ -388,8 +388,7 @@
   V.register("fig-fork", (body, st) => {
     const C = V.color, W = widthOf(body);
     const F = D.fork, CL = D.closedLoop;
-    if (st.H === undefined) st.H = F.cut;
-    const ctr = V.controls(body);
+    st.H = F.long; // no slider: show the whole fork up to the 8,192-token output cap
     const read = V.el("div", { class: "fc-read", "aria-live": "polite" }, body);
     const cw = cols(W, [1.55, 1], 760);
     const g = grid(body, cw);
@@ -444,34 +443,20 @@
         V.svg("path", { d: `M${x(maxAfter) + 2},${yV - 6} L${x(maxAfter) + 10},${yV} L${x(maxAfter) + 2},${yV + 6}`, stroke: C.ours, "stroke-width": 2, fill: "none" }, dyn);
         T(dyn, x(maxAfter) - 8, yV - 13, `still going past ${V.int(F.verifyOpenPast)}`, { size: 12, anchor: "end" });
       }
-      // curtain
-      L(dyn, xc, 36, xc, yAxis, C.fg, 1, "4 3");
-      const cap = `cap: ${V.int(v)} tokens after the fork`;
-      T(dyn, Math.min(xc, x1 - 2), 30, cap, { size: 11.5, anchor: xc > w - 200 ? "end" : "middle" });
       // hover targets
       const hv = L(dyn, x0, yV, x(vEnd), yV, "transparent", 14);
       V.hover(hv, `<b>verify branch</b><br>At a cap of 8,192, still reasoning <span class="mono">${V.int(F.verifyOpenPast)}</span> tokens after the fork (not finished)`);
       const hi = L(dyn, x0, yI, x(iEnd), yI, "transparent", 14);
       V.hover(hi, `<b>identify branch</b><br>Ends naturally <span class="mono">${V.int(F.identifyEnds)}</span> tokens after the fork`);
       // readout
-      let msg;
-      if (v >= maxAfter) msg = `Cap at <span class="big">${V.int(st.H)}</span>: identify ends at 5,829 while verify is still going past 7,379, <b>at least ${V.int(F.verifyOpenPast - F.identifyEnds)} tokens apart</b>.`;
-      else if (iDone) msg = `Cap at <span class="big">${V.int(st.H)}</span>: identify has ended and verify is still reasoning, already ${V.int(v - F.identifyEnds)} tokens apart.`;
-      else msg = `Cap at <span class="big">${V.int(st.H)}</span>: both branches are still reasoning; no difference is visible.`;
-      read.innerHTML = msg;
-      effRows.forEach(([Hval, el]) => el.classList.toggle("on", st.H === Hval));
+      read.innerHTML = `One word apart: identify ends ${V.int(F.identifyEnds)} tokens after the fork, while verify is still reasoning past ${V.int(F.verifyOpenPast)} when the ${V.int(F.long)}-token output cap stops it, <b>at least ${V.int(F.verifyOpenPast - F.identifyEnds)} tokens apart</b>.`;
     }
-    V.slider(ctr, {
-      label: "Output cap H", min: F.cut, max: F.long, step: 128, value: st.H,
-      format: (v) => V.int(v), onInput: (v) => { st.H = v; drawFork(); }
-    });
     // weighted effect + other forks
     const eff = V.el("div", { class: "fc-eff" }, left);
     const e1 = F.effect1024, e2 = F.effect8192;
     const r1 = V.el("div", {}, eff, `Probability-weighted, cap 1,024: <span class="mono">+${e1[0]}</span> words per turn [<span class="mono">${e1[1]}, +${e1[2]}</span>], the interval spans 0`);
     const r2 = V.el("div", {}, eff, `Probability-weighted, cap 8,192: <span class="mono">+${V.int(e2[0])}</span> words per turn [<span class="mono">${V.int(e2[1])}, ${V.int(e2[2])}</span>]`);
     V.el("div", {}, eff, `Other forks (cap 8,192): ` + F.others.map(([k, v, ge]) => `${k} <span class="mono">${ge ? "≥ " : ""}${v > 0 ? "+" : "−"}${V.int(Math.abs(v))}</span>`).join(" · "));
-    const effRows = [[F.cut, r1], [F.long, r2]];
     drawFork();
     entrance(svg, st, "inFork", [() => drawOn(curveV, 0, 600), () => drawOn(curveI, 120, 600),
       () => drawOn(lineV, 520, 500), () => drawOn(lineI, 620, 500)]);
