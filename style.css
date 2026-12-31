@@ -79,13 +79,27 @@ sup {
   color: #555;
 }
 
-.publication-preview {
+.publication-preview,
+.publication-video-auto {
   display: block;
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: 3px;
   overflow: hidden;
+}
+
+.publication-video-auto video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.publication-video-auto:focus-visible {
+  outline: 2px solid #1772d0;
+  outline-offset: 4px;
 }
 
 .publication-preview img,
