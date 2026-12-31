@@ -99,10 +99,19 @@ sup {
 }
 
 .publication-video-auto video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  pointer-events: none;
+}
+
+.publication-video-auto video::-webkit-media-controls,
+.publication-video-auto video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 .video-tag {
@@ -205,7 +214,7 @@ sup {
   font-weight: 700;
 }
 
-/* Keep the two-column header readable on narrow screens */
+/* Responsive layout on narrow/mobile screens */
 @media (max-width: 600px) {
   body,
   td,
@@ -217,7 +226,61 @@ sup {
     font-size: 15px;
   }
   .name {
-    font-size: 28px;
+    font-size: 26px;
+    padding-top: 8px;
+  }
+  .bio-table,
+  .bio-table tbody,
+  .bio-table tr,
+  .bio-table td {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  .bio-table tr {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .bio-table .bio-photo-cell {
+    padding: 16px 16px 4px !important;
+  }
+  .bio-table .bio-text-cell {
+    padding: 8px 16px 12px !important;
+  }
+  .profile-photo {
+    max-width: 160px;
+  }
+  .publications-table {
+    border-spacing: 0 !important;
+    padding: 0 12px;
+    box-sizing: border-box;
+  }
+  .publications-table,
+  .publications-table tbody,
+  .publications-table tr,
+  .publications-table td {
+    display: block;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+  .publications-table tr {
+    margin-bottom: 14px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .publications-table td.pub-media {
+    padding: 12px 12px 4px !important;
+  }
+  .publications-table td.pub-body {
+    padding: 8px 12px 14px !important;
+  }
+  .publication-preview {
+    aspect-ratio: 16 / 9;
+  }
+  .video-tag {
+    font-size: 11px;
+    padding: 3px 7px;
   }
   .edu-exp-logo-cell {
     width: 24%;

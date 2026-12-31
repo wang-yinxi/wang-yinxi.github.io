@@ -74,29 +74,56 @@ document.querySelectorAll('.publication-preview').forEach((preview) => {
   }
 });
 
-// Keep autoplaying real-robot videos smooth by playing in-view and pausing off-screen.
-document.querySelectorAll('.publication-video-auto video').forEach((video) => {
-  const tryPlay = () => {
-    if (document.hidden) return;
-    video.muted = true;
-    video.play().catch(() => {});
-  };
+// Keep autoplaying real-robot videos smooth across desktop, iOS Safari, and WeChat.
+const autoVideos = Array.from(document.querySelectorAll('.publication-video-auto video'));
+
+const playAutoVideo = (video) => {
+  if (document.hidden) return;
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  const p = video.play();
+  if (p && typeof p.catch === 'function') p.catch(() => {});
+};
+
+autoVideos.forEach((video) => {
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
 
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting) {
-        tryPlay();
+        playAutoVideo(video);
       } else {
         video.pause();
       }
-    }, { rootMargin: '150px' });
+    }, { rootMargin: '200px' });
     observer.observe(video);
   } else {
-    tryPlay();
+    playAutoVideo(video);
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) video.pause();
-    else tryPlay();
-  });
+  video.addEventListener('canplay', () => playAutoVideo(video), { once: true });
 });
+
+const kickAllVisible = () => {
+  autoVideos.forEach((video) => {
+    const rect = video.getBoundingClientRect();
+    if (rect.bottom > -200 && rect.top < window.innerHeight + 200) {
+      playAutoVideo(video);
+    }
+  });
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autoVideos.forEach((v) => v.pause());
+  else kickAllVisible();
+});
+
+// WeChat built-in browser and iOS power-saving unlock on first touch.
+document.addEventListener('WeixinJSBridgeReady', kickAllVisible, false);
+window.addEventListener('touchstart', kickAllVisible, { once: true, passive: true });
