@@ -73,3 +73,30 @@ document.querySelectorAll('.publication-preview').forEach((preview) => {
     observer.observe(preview);
   }
 });
+
+// Keep autoplaying real-robot videos smooth by playing in-view and pausing off-screen.
+document.querySelectorAll('.publication-video-auto video').forEach((video) => {
+  const tryPlay = () => {
+    if (document.hidden) return;
+    video.muted = true;
+    video.play().catch(() => {});
+  };
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        tryPlay();
+      } else {
+        video.pause();
+      }
+    }, { rootMargin: '150px' });
+    observer.observe(video);
+  } else {
+    tryPlay();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) video.pause();
+    else tryPlay();
+  });
+});
