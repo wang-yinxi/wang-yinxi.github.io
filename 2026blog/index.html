@@ -25,6 +25,7 @@
       --quote-border: #c9d4e0;
       --cta-bg: #f4f8fc;
       --cta-border: #cfe0f3;
+      --fig-bg: #ffffff;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -41,6 +42,7 @@
         --quote-border: #3a4554;
         --cta-bg: #18222e;
         --cta-border: #2c4159;
+        --fig-bg: #1c1e22;
       }
     }
 
@@ -161,6 +163,61 @@
       overflow-wrap: break-word;
     }
 
+    .blog-figure {
+      margin: 26px 0 28px;
+    }
+
+    .blog-figure-frame {
+      overflow: hidden;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--fig-bg);
+    }
+
+    .blog-figure-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .blog-figure-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .blog-figure-dark {
+      border-color: #24262b;
+      background: #0a0a0c;
+    }
+
+    .blog-video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #111;
+    }
+
+    .blog-video-wrap video {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .blog-figure figcaption {
+      margin-top: 9px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
     .turn-line {
       margin: 26px 0 22px;
       font-size: 17.5px;
@@ -275,11 +332,30 @@
         VLA 开始的初衷是利用 LLM 的泛化能力，借由 action 与 vision 对齐的训练，从而实现 action policy 的泛化。如果从这个角度来看，从 RT-1、RT-2、OpenVLA、π0 到现在的两年无疑是比较失败的，从任何方面来说，经过充分的探索，VLA 并没有展现出大家所期待的泛化性。但这便引出了一个问题：究竟是（a）VLA 训练过程中没有利用好或者说反而破坏了 LLM 的泛化能力，（b）VLA 经历的 action pretraining 的 scale 不够大。我想或许都是，π 最早意识到了（a），于是有了 KI，希望通过 stop_grad 让 action DiT 的梯度不能反向传播到 VLM backbone 来防止其破坏先验，后续作品也都保留着这一设计，但直到 π1 最新的 demo 依然依赖 task-specific 的 SFT……（b）其实多说无益……截至目前，除了 Dream-1、π1 等拥有有限 pick place 的 zero-shot 能力的 policy 之外，基本没有 lab 成功通过 action pretraining 实现泛化，moutubrain 2.0 直播 pretrain 也变成了大家一起看 validation loss 往上涨……或许让 behavior cloning 范式实现泛化的数据量几年内很难达到，但是时间不会等待 robotic researcher，因为：
       </p>
 
+      <figure class="blog-figure">
+        <div class="blog-figure-stack">
+          <div class="blog-figure-frame">
+            <img src="assets/pi0-vla.png" alt="π0 vision-language-action model architecture" loading="lazy">
+          </div>
+          <div class="blog-figure-frame">
+            <img src="assets/pi05-ki.png" alt="π0.5 + KI architecture with stop gradient between VLM backbone and action expert" loading="lazy">
+          </div>
+        </div>
+        <figcaption>从 π₀ 到 π₀.₅ + KI（Stop gradient）：试图在对齐动作专家的同时避免破坏预训练 VLM 先验。</figcaption>
+      </figure>
+
       <h2>二、GPT-6 Astra</h2>
 
       <p>
         2026 年 9 月，Astra 发布一周后，RoboDojo 放出 report “An Unexpected Robot Policy”，leaderboard 的榜首变成了 Astra；一个月后 SenseNova 发布《Has GPT-6-Astra Achieved Embodied Intelligence?》，在他们的测试下，Astra 展现出了惊人的机器人操作的零样本泛化能力，在绝大多数机器人 bench 上不经过任何微调，都表现远超之前经过 task-specific 或者至少是 domain-specific SFT 的最强的 BC policy。到了此时，“具身智能 GPT 时刻已经实现了，而且还是 GPT”已经基本成为了共识，社区的绝望情绪开始蔓延开来。
       </p>
+
+      <figure class="blog-figure">
+        <div class="blog-figure-frame">
+          <img src="assets/gpt6-astra-paper.jpg" alt="Has GPT-6-Astra Achieved Embodied Intelligence? paper overview and 12-benchmark results" loading="lazy">
+        </div>
+        <figcaption>SenseNova《Has GPT-6-Astra Achieved Embodied Intelligence?》跨 12 个具身 benchmark 的评测概览。</figcaption>
+      </figure>
 
       <p>
         之后的几个月里，6.2、6.3 在各个机器人 bench 上表现出了惊人的 scaling 曲线，而与此同时 Claude 和 Gemini 也都相继有了一样强的机器人操作能力，社区对于 agent 范式太慢的幻想也被 Skydive 的发布彻底戳碎。突如其来的绝望和“下桌”让社区逐渐开始疯狂，从“solved JEPA”到本来坐我左边的张林同学开始在聊天和朋友圈里输出一些非常奇怪的文字，也有无数人接受了下桌，甚至昨天在教师之家跨年时也听到对面桌在说“具身智能科研结束了”……
@@ -305,9 +381,24 @@
         在这个背景下，为了探索我们自己使用小模型，有没有可能不依赖蒸馏任何 frontier model、从头开始自主复现出 Astra 在 robotic 上的 scaling 曲线，将具身智能的训练权重新取回来，我们进行了大规模的 RL algo/infra、environment、system 的探索，从 LLM 训练的第一性原理出发，摆脱之前改模型架构提高 inductive bias 的传统 NN 思维，尊重智能背后的工程复杂度。
       </p>
 
+      <figure class="blog-figure">
+        <div class="blog-figure-frame blog-figure-dark">
+          <a href="https://sparta.blog/" target="_blank" rel="noopener" style="display:block;border:none;">
+            <img src="assets/sparta-card.jpg" alt="SPARTA: Scaling RL Post-Training for Open Robot-Use Agents" loading="lazy">
+          </a>
+        </div>
+      </figure>
+
       <p>
         最终我们发现，在正确的 recipe 下，仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model，就可以让其在 robotic 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们，并且展现出了惊人的零样本泛化能力：在我们一个相当随机的实验室的相当随机的位置，在一个 policy 从未见过的机器人、从未见过的场景以及从未见过的 task 上，我们不需要任何特殊微调直接部署我们的模型，它可以 zero-shot 地进行叠衣服、整理东西、倒水等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 90% 以上的零样本成功率……
       </p>
+
+      <figure class="blog-figure">
+        <div class="blog-video-wrap">
+          <video id="sparta-hero-video" src="../videos/sparta-preview.mp4" poster="../images/sparta-preview.jpg" autoplay muted loop playsinline webkit-playsinline x5-playsinline controls preload="auto"></video>
+        </div>
+        <figcaption>SPARTA 零样本真机演示（未见机器人、未见场景、未见任务，无微调直接部署）。</figcaption>
+      </figure>
 
       <p>
         训练背诵轨迹的 policy 和训练智能的感受是完全不同的。还在做 BC 的时候，我们经常因为 policy 搞不清楚蓝色杯子和绿色杯子的区别而感到可笑。但当我们训练通用智能的时候，它总能涌现出我们预期之外的行为：比如我们自己造的 sim 环境的洗衣机上有个 download 按钮，它甚至会在 CoT 里说：
@@ -341,5 +432,36 @@
       <span>2027.01.01</span>
     </footer>
   </main>
+
+  <script>
+    (function () {
+      var video = document.getElementById('sparta-hero-video');
+      if (!video) return;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+
+      var tryPlay = function () {
+        if (document.hidden) return;
+        video.muted = true;
+        var p = video.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      };
+
+      if ('IntersectionObserver' in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          if (entries[0].isIntersecting) tryPlay();
+          else video.pause();
+        }, { rootMargin: '150px' });
+        obs.observe(video);
+      } else {
+        tryPlay();
+      }
+
+      video.addEventListener('canplay', tryPlay, { once: true });
+      document.addEventListener('WeixinJSBridgeReady', tryPlay, false);
+      window.addEventListener('touchstart', tryPlay, { once: true, passive: true });
+    })();
+  </script>
 </body>
 </html>
