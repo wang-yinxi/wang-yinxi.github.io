@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2026年终 Robotic Research 总结 · Yinxi Wang</title>
+  <meta name="author" content="Yinxi Wang">
+  <meta name="description" content="从模仿学习往事、GPT-6 Astra 冲击，到从训练背诵轨迹走向训练智能——2026 年具身智能研究个人回顾。">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="2026年终 Robotic Research 总结">
+  <meta property="og:description" content="从年初的夹不起一根香蕉，到年末的自主流畅零样本叠衣服——回望 2026 年具身智能研究的范式剧变。">
+  <meta property="og:url" content="https://wang-yinxi.github.io/2026blog/">
+  <meta property="og:image" content="https://wang-yinxi.github.io/images/sparta-preview.jpg">
+  <style>
+    :root {
+      --bg: #fcfcfa;
+      --surface: #f5f5f0;
+      --text: #1f2328;
+      --text-muted: #656d76;
+      --heading: #111315;
+      --accent: #1772d0;
+      --accent-hover: #e07b18;
+      --border: #e6e6e0;
+      --quote-bg: #f6f8fa;
+      --quote-border: #c9d4e0;
+      --cta-bg: #f4f8fc;
+      --cta-border: #cfe0f3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141517;
+        --surface: #1d1f23;
+        --text: #e3e6eb;
+        --text-muted: #9aa2ad;
+        --heading: #f5f7fa;
+        --accent: #6cb0f6;
+        --accent-hover: #f5a64b;
+        --border: #2a2d33;
+        --quote-bg: #1b1e23;
+        --quote-border: #3a4554;
+        --cta-bg: #18222e;
+        --cta-border: #2c4159;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 16.5px;
+      line-height: 1.88;
+      letter-spacing: 0.015em;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 44px 22px 72px;
+    }
+
+    header.post-header {
+      margin-bottom: 34px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .post-title {
+      margin: 0 0 12px;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.32;
+      color: var(--heading);
+      letter-spacing: -0.01em;
+    }
+
+    .post-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .post-meta a {
+      color: var(--text-muted);
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    .post-meta a:hover {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    article h2 {
+      margin: 42px 0 18px;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--heading);
+      letter-spacing: 0.01em;
+    }
+
+    article p {
+      margin: 0 0 1.25em;
+      text-align: justify;
+      text-justify: inter-ideograph;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    article a {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+
+    article a:hover {
+      color: var(--accent-hover);
+      border-bottom-color: var(--accent-hover);
+    }
+
+    .lead-quote {
+      margin: 22px 0;
+      padding: 14px 18px;
+      background: var(--quote-bg);
+      border-left: 3px solid var(--quote-border);
+      border-radius: 0 6px 6px 0;
+      color: var(--text);
+      font-size: 15.5px;
+      line-height: 1.8;
+    }
+
+    .cot-quote {
+      display: block;
+      margin: 14px 0;
+      padding: 12px 16px;
+      background: var(--quote-bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 6px 6px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--text);
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+
+    .turn-line {
+      margin: 26px 0 22px;
+      font-size: 17.5px;
+      font-weight: 600;
+      color: var(--heading);
+      text-align: left;
+    }
+
+    .sparta-cta {
+      margin: 30px 0 34px;
+      padding: 16px 20px;
+      background: var(--cta-bg);
+      border: 1px solid var(--cta-border);
+      border-radius: 8px;
+      font-size: 15.5px;
+      line-height: 1.7;
+      text-align: left;
+    }
+
+    .sparta-cta a {
+      font-weight: 600;
+    }
+
+    hr.section-sep {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 36px 0 30px;
+    }
+
+    footer.post-footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    footer.post-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer.post-footer a:hover {
+      color: var(--accent-hover);
+    }
+
+    @media (max-width: 600px) {
+      body {
+        font-size: 16px;
+        line-height: 1.85;
+      }
+      .container {
+        padding: 28px 18px 56px;
+      }
+      .post-title {
+        font-size: 24px;
+      }
+      article h2 {
+        margin-top: 34px;
+        font-size: 19.5px;
+      }
+      article p {
+        text-align: left;
+      }
+      .cot-quote {
+        font-size: 13px;
+        padding: 10px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="post-header">
+      <h1 class="post-title">2026年终 Robotic Research 总结</h1>
+      <div class="post-meta">
+        <span><a href="../">Yinxi Wang（王印熹）</a></span>
+        <span>·</span>
+        <time datetime="2027-01-01">2027 年 1 月 1 日</time>
+      </div>
+    </header>
+
+    <article>
+      <p>
+        我其实昨天一直在思考如何进行一个有效的年终总结，感觉“总结”或许应当建立在对于过去的有效分析和建构意义之上，但在 AGI 即将来临的当下，关于我自身或整个领域发展、社会变化的许多问题，直到今天我还是没能给予自己具有确定性的解读……不过或许我还是有能力从我个人现在视角回望，对从年初到现在我所经历的 robotic 领域的变化有一个较为完整与确定的归因与梳理的。
+      </p>
+
+      <h2>一、模仿学习往事</h2>
+
+      <p>
+        记得上学期刚开学的时候，在具身智能导论的第一节课上，王鹤老师说：
+      </p>
+
+      <blockquote class="lead-quote">
+        “digital AGI 可能很快就能到来了，但是 physical AGI 可能还需要至少五年的时间，你们在座的所有人，无论过去在研究什么，未来一定都会去研究具身智能。”
+      </blockquote>
+
+      <p>
+        至少我相信这是符合他当时内心真正的想法的，也是那个时代大部分具身 researcher 的共同想法。当时的所有 robot policy 的泛化性不可谓不触目惊心，我参与的第一个真机 task 是用星海图 R1 lite 把一个玩具香蕉从桌子上夹到碗里，一个极其简单的 pick place 任务，但是全世界居然没有一个 policy 可以不收集在这个特定本体、特定位置的遥操数据完成任务，甚至收集了这个位置附近 5cm 的遥操数据 SFT 之后，policy 也无法泛化到甚至 10cm 处，而实现“具身智能 GPT 时刻”，即构建一个零样本、任何本体、任何场景、任何任务泛化的 policy 更是犹如天方夜谭。不过或许也是任务的艰巨性更让我们坚定了自己所从事的事业的必要性，我们当时认为：我们有着充足的时间在这个名为 robotic manipulation 的自留地做充足的 architecture、data、system、scaling 的探索，现在是属于 LLM 的，而未来是属于我们的……
+      </p>
+
+      <p>
+        沿着这个思路，我也参与进了这时代的浪潮之中，做出属于自己的探索。最初我们思考或许不能泛化是因为遥操作获取的数据太少了，于是我们尝试把人类数据加入预训练与后训练（<a href="https://arxiv.org/abs/2606.23685" target="_blank" rel="noopener">LaST-HD</a>），但即使后训练加入部分人类数据可以在 DAgger 数据对应的 OOD 领域实现部分泛化能力的提升，也完全无法摆脱对于 task-specific 真机遥操作数据的需求。之后我们继续研究 inductive bias（这里我统称为 inductive bias 是因为或许从事实上，无论是 VLA 还是 WAM 抑或其架构的变体们，只是在研究一件事：behavior cloning 的 inductive bias，我们期待有一个 scalable 并且有足够强的归纳偏置的模型架构的出现），我们做了无比多种尝试，从如何让 VLA 更好地进行 latent reasoning / 学习视觉表征（<a href="https://nvidia-isaac.github.io/video_to_data/physicalword/assets/paper/physicalword.pdf" target="_blank" rel="noopener">Physical Words</a>，<a href="https://arxiv.org/pdf/2610.31762" target="_blank" rel="noopener">RepresentNav</a>），到如何建立起人形机器人身体和世界模型的关系（<a href="https://arxiv.org/pdf/2612.04358" target="_blank" rel="noopener">SomaWAM</a>）。但是这些工作（不仅仅是我们的工作，是当时整个 robotic community 的主流工作们）都有一个避不开的硬伤：无法实现零样本泛化，无论这些 policy 的 inductive bias 有多强，强到在一个 bench 上可以到 99 分以上，一旦到了真实世界，如果不进行微调，policy 甚至难以输出合理的动作。
+      </p>
+
+      <p>
+        VLA 开始的初衷是利用 LLM 的泛化能力，借由 action 与 vision 对齐的训练，从而实现 action policy 的泛化。如果从这个角度来看，从 RT-1、RT-2、OpenVLA、π0 到现在的两年无疑是比较失败的，从任何方面来说，经过充分的探索，VLA 并没有展现出大家所期待的泛化性。但这便引出了一个问题：究竟是（a）VLA 训练过程中没有利用好或者说反而破坏了 LLM 的泛化能力，（b）VLA 经历的 action pretraining 的 scale 不够大。我想或许都是，π 最早意识到了（a），于是有了 KI，希望通过 stop_grad 让 action DiT 的梯度不能反向传播到 VLM backbone 来防止其破坏先验，后续作品也都保留着这一设计，但直到 π1 最新的 demo 依然依赖 task-specific 的 SFT……（b）其实多说无益……截至目前，除了 Dream-1、π1 等拥有有限 pick place 的 zero-shot 能力的 policy 之外，基本没有 lab 成功通过 action pretraining 实现泛化，moutubrain 2.0 直播 pretrain 也变成了大家一起看 validation loss 往上涨……或许让 behavior cloning 范式实现泛化的数据量几年内很难达到，但是时间不会等待 robotic researcher，因为：
+      </p>
+
+      <h2>二、GPT-6 Astra</h2>
+
+      <p>
+        2026 年 9 月，Astra 发布一周后，RoboDojo 放出 report “An Unexpected Robot Policy”，leaderboard 的榜首变成了 Astra；一个月后 SenseNova 发布《Has GPT-6-Astra Achieved Embodied Intelligence?》，在他们的测试下，Astra 展现出了惊人的机器人操作的零样本泛化能力，在绝大多数机器人 bench 上不经过任何微调，都表现远超之前经过 task-specific 或者至少是 domain-specific SFT 的最强的 BC policy。到了此时，“具身智能 GPT 时刻已经实现了，而且还是 GPT”已经基本成为了共识，社区的绝望情绪开始蔓延开来。
+      </p>
+
+      <p>
+        之后的几个月里，6.2、6.3 在各个机器人 bench 上表现出了惊人的 scaling 曲线，而与此同时 Claude 和 Gemini 也都相继有了一样强的机器人操作能力，社区对于 agent 范式太慢的幻想也被 Skydive 的发布彻底戳碎。突如其来的绝望和“下桌”让社区逐渐开始疯狂，从“solved JEPA”到本来坐我左边的张林同学开始在聊天和朋友圈里输出一些非常奇怪的文字，也有无数人接受了下桌，甚至昨天在教师之家跨年时也听到对面桌在说“具身智能科研结束了”……
+      </p>
+
+      <p>
+        那时仉老师召集我们讨论为什么 Astra 可以实现今天的效果，我记得我当时的回答是：“OpenAI 有几百万张 B300，传说他们买了千万小时的 egodata。”
+      </p>
+
+      <p class="turn-line">但是，真的是这样么……真的结束了吗？</p>
+
+      <p>
+        我想包括我在内的大家或许多少在最开始的时候都混淆了两件事：Robot Use Agent 的胜利（behavior cloning 的失败），和具身智能只能由 frontier lab 来推进。
+      </p>
+
+      <h2>三、从训练背诵轨迹到训练智能</h2>
+
+      <p>
+        有没有可能小模型实际上在 Robot Use Agent 的训练范式下也可以有极强的零样本泛化能力（或许正是因为这种训练方式彻底解决了之前提出来的 VLA 问题 (a)？）我相信不止我有这个想法。最近两个月涌现出了一些类似的工作，MIT Han Lab 的 PEAR 探索通过 agentic RL 让 VLM 在原生的 ReAct loop 里进行机器人操作，实现了一定程度上的零样本泛化，但是仍然仅有 2 个 RoboDojo task 有分，能力离 frontier model 还非常远；Fast-RUA、PyRUA-Coder 等工作开始蒸馏 Astra，也在 RoboDojo 上取得了不错的分数，但是由于 Astra 隐藏了 CoT，他们不得不关闭 CoT 来进行训练和推理，但 tool-use 本身的 entropy 是非常低的，关闭了 CoT 实际上也只是相当于学会了 frontier model 在对应 bench 窄领域特定的行为模式，也难以进行后续的强化学习训练。截止那时，人们仍然不知道为什么 frontier model 能够有如此强的 RUA 能力，就像大家在两年前不知道 o1 的 CoT 是如何做到的一样。
+      </p>
+
+      <p>
+        在这个背景下，为了探索我们自己使用小模型，有没有可能不依赖蒸馏任何 frontier model、从头开始自主复现出 Astra 在 robotic 上的 scaling 曲线，将具身智能的训练权重新取回来，我们进行了大规模的 RL algo/infra、environment、system 的探索，从 LLM 训练的第一性原理出发，摆脱之前改模型架构提高 inductive bias 的传统 NN 思维，尊重智能背后的工程复杂度。
+      </p>
+
+      <p>
+        最终我们发现，在正确的 recipe 下，仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model，就可以让其在 robotic 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们，并且展现出了惊人的零样本泛化能力：在我们一个相当随机的实验室的相当随机的位置，在一个 policy 从未见过的机器人、从未见过的场景以及从未见过的 task 上，我们不需要任何特殊微调直接部署我们的模型，它可以 zero-shot 地进行叠衣服、整理东西、倒水等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 90% 以上的零样本成功率……
+      </p>
+
+      <p>
+        训练背诵轨迹的 policy 和训练智能的感受是完全不同的。还在做 BC 的时候，我们经常因为 policy 搞不清楚蓝色杯子和绿色杯子的区别而感到可笑。但当我们训练通用智能的时候，它总能涌现出我们预期之外的行为：比如我们自己造的 sim 环境的洗衣机上有个 download 按钮，它甚至会在 CoT 里说：
+      </p>
+
+      <code class="cot-quote">"download?? well synthetic data"</code>
+
+      <p>
+        一眼看出自己在合成的环境之中；它也会因为自己现有的 camera 看不清东西而想：
+      </p>
+
+      <code class="cot-quote">"The arm and gripper are completely blocking the view of the cup from the head camera. … I can always pour more if it's low, but I can't take water out if it's overfilled. Plan: use the left arm to observe the cup without disturbing the right arm."</code>
+
+      <p>
+        从而使用另一只腕部相机进行主动感知。
+      </p>
+
+      <div class="sparta-cta">
+        你可以在 <a href="https://sparta.blog/" target="_blank" rel="noopener">sparta.blog</a> 看我们的具体实现细节和分析！
+      </div>
+
+      <hr class="section-sep">
+
+      <p>
+        总而言之，2026 年是对 robotic research 而言很特殊的一年，也是我完整参与 robotic research 的第一年。从好的方面来说，看着自己训出的机器人 policy 从年初的夹不起一根香蕉到年末的自主流畅的零样本叠衣服还是非常令人激动的；但从不确定的方面来说，我们到最后也只是 figure out 了 Astra 等 frontier model 到底是怎么具有具身能力的，也在小模型上自主复现了出来。但无论是开源社区和 frontier lab，还是国内和北美，compute 的差距总是如此令人绝望，AGI 打通了物理世界的大门也代表已经没有什么可以阻挡它了。而之后，当人类从生产过程中走向生产过程旁边之后，依赖人类劳动时间计算交换价值的商品经济是否会崩溃，AGI fast-takeoff 之后人类是否会被少数大公司控制，也都是未知数……我们能做的，似乎也只有尽力而为，发光发热……
+      </p>
+    </article>
+
+    <footer class="post-footer">
+      <a href="../">← 返回主页 · Yinxi Wang</a>
+      <span>2027.01.01</span>
+    </footer>
+  </main>
+</body>
+</html>
