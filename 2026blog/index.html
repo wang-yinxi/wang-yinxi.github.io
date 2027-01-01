@@ -330,7 +330,7 @@
       </p>
 
       <p>
-        沿着这个思路，我也参与进了这时代的浪潮之中，做出属于自己的探索。最初我们思考或许不能泛化是因为遥操作获取的数据太少了，于是我们尝试把人类数据加入预训练与后训练（<a href="https://arxiv.org/abs/2606.23685" target="_blank" rel="noopener">LaST-HD</a>），但即使后训练加入部分人类数据可以在 DAgger 数据对应的 OOD 领域实现部分泛化能力的提升，也完全无法摆脱对于 task-specific 真机遥操作数据的需求。之后我们继续研究 inductive bias（这里我统称为 inductive bias 是因为或许从事实上，<strong>无论是 VLA 还是 WAM 抑或其架构的变体们，只是在研究一件事：behavior cloning 的 inductive bias</strong>，我们期待有一个 scalable 并且有足够强的归纳偏置的模型架构的出现），我们做了无比多种尝试，从如何让 VLA 更好地进行 latent reasoning / 学习视觉表征（<a href="https://nvidia-isaac.github.io/video_to_data/physicalword/assets/paper/physicalword.pdf" target="_blank" rel="noopener">Physical Words</a>，<a href="https://arxiv.org/pdf/2610.31762" target="_blank" rel="noopener">RepresentNav</a>），到如何建立起人形机器人身体和世界模型的关系（<a href="https://arxiv.org/pdf/2612.04358" target="_blank" rel="noopener">SomaWAM</a>）。但是这些工作（不仅仅是我们的工作，是当时整个 robotic community 的主流工作们）都有一个避不开的硬伤：<strong>无法实现零样本泛化</strong>，无论这些 policy 的 inductive bias 有多强，强到在一个 bench 上可以到 99 分以上，一旦到了真实世界，如果不进行微调，policy 甚至难以输出合理的动作。
+        沿着这个思路，我也参与进了这时代的浪潮之中，做出属于自己的探索。最初我们思考或许不能泛化是因为遥操作获取的数据太少了，于是我们尝试把人类数据加入预训练与后训练（<a href="https://arxiv.org/abs/2606.23685" target="_blank" rel="noopener">LaST-HD</a>），但即使后训练加入部分人类数据可以在 DAgger 数据对应的 OOD 领域实现部分泛化能力的提升，也完全无法摆脱对于 task-specific 真机遥操作数据的需求。之后我们继续研究 <strong>inductive bias</strong>（这里我统称为 inductive bias 是因为或许从事实上，<strong>无论是 VLA 还是 WAM 抑或其架构的变体们，只是在研究一件事：behavior cloning 的 inductive bias</strong>，我们期待有一个 scalable 并且有足够强的归纳偏置的模型架构的出现），我们做了无比多种尝试，从如何让 VLA 更好地进行 latent reasoning / 学习视觉表征（<a href="https://nvidia-isaac.github.io/video_to_data/physicalword/assets/paper/physicalword.pdf" target="_blank" rel="noopener">Physical Words</a>，<a href="https://arxiv.org/pdf/2610.31762" target="_blank" rel="noopener">RepresentNav</a>），到如何建立起人形机器人身体和世界模型的关系（<a href="https://arxiv.org/pdf/2612.04358" target="_blank" rel="noopener">SomaWAM</a>）。但是这些工作（不仅仅是我们的工作，是当时整个 robotic community 的主流工作们）都有一个避不开的硬伤：<strong>无法实现零样本泛化</strong>，无论这些 policy 的 inductive bias 有多强，强到在一个 bench 上可以到 99 分以上，一旦到了真实世界，如果不进行微调，policy 甚至难以输出合理的动作。
       </p>
 
       <p>
@@ -395,7 +395,7 @@
       </figure>
 
       <p>
-        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotic 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model</strong>，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
+        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotic 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们</strong>，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
       </p>
 
       <figure class="blog-figure">
