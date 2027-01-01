@@ -129,7 +129,12 @@
 
     article strong {
       font-weight: 700;
+      color: var(--heading);
+    }
+
+    .highlight-red {
       color: var(--emphasis);
+      font-weight: 700;
     }
 
     article a {
@@ -397,7 +402,7 @@
       </figure>
 
       <p>
-        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotics 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们</strong>，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
+        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotics 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了<span class="highlight-red">所有</span>的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们</strong>，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
       </p>
 
       <figure class="blog-figure">
