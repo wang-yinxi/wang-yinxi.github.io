@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>2026年终 Robotic Research 总结 · Yinxi Wang</title>
+  <title>2026年终 Robotics Research 总结 · Yinxi Wang</title>
   <meta name="author" content="Yinxi Wang">
   <meta name="description" content="从模仿学习往事、GPT-6 Astra 冲击，到从训练背诵轨迹走向训练智能——2026 年具身智能研究个人回顾。">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="2026年终 Robotic Research 总结">
+  <meta property="og:title" content="2026年终 Robotics Research 总结">
   <meta property="og:description" content="从年初的夹不起一根香蕉，到年末的自主流畅零样本叠衣服——回望 2026 年具身智能研究的范式剧变。">
   <meta property="og:url" content="https://wang-yinxi.github.io/2026blog/">
   <meta property="og:image" content="https://wang-yinxi.github.io/images/sparta-preview.jpg">
@@ -302,7 +302,7 @@
 <body>
   <main class="container">
     <header class="post-header">
-      <h1 class="post-title">2026年终 Robotic Research 总结</h1>
+      <h1 class="post-title">2026年终 Robotics Research 总结</h1>
       <div class="post-meta">
         <span><a href="../">Yinxi Wang</a></span>
         <span>·</span>
@@ -312,7 +312,7 @@
 
     <article>
       <p>
-        我其实昨天一直在思考如何进行一个有效的年终总结，感觉“总结”或许应当建立在对于过去的有效分析和建构意义之上，但在 AGI 即将来临的当下，关于我自身或整个领域发展、社会变化的许多问题，直到今天我还是没能给予自己具有确定性的解读……不过或许我还是有能力从我个人现在视角回望，对从年初到现在我所经历的 robotic 领域的变化有一个较为完整与确定的归因与梳理的。
+        我其实昨天一直在思考如何进行一个有效的年终总结，感觉“总结”或许应当建立在对于过去的有效分析和建构意义之上，但在 AGI 即将来临的当下，关于我自身或整个领域发展、社会变化的许多问题，直到今天我还是没能给予自己具有确定性的解读……不过或许我还是有能力从我个人现在视角回望，对从年初到现在我所经历的 robotics 领域的变化有一个较为完整与确定的归因与梳理的。
       </p>
 
       <h2>一、模仿学习往事</h2>
@@ -326,15 +326,15 @@
       </blockquote>
 
       <p>
-        至少我相信这是符合他当时内心真正的想法的，也是那个时代大部分具身 researcher 的共同想法。当时的所有 robot policy 的泛化性不可谓不触目惊心，我参与的第一个真机 task 是用星海图 R1 lite 把一个玩具香蕉从桌子上夹到碗里，一个极其简单的 pick place 任务，但是全世界居然没有一个 policy 可以不收集在这个特定本体、特定位置的遥操数据完成任务，甚至收集了这个位置附近 5cm 的遥操数据 SFT 之后，policy 也无法泛化到甚至 10cm 处，而实现<strong>“具身智能 GPT 时刻”</strong>，即构建一个<strong>零样本、任何本体、任何场景、任何任务泛化的 policy</strong> 更是犹如天方夜谭。不过或许也是任务的艰巨性更让我们坚定了自己所从事的事业的必要性，我们当时认为：我们有着充足的时间在这个名为 robotic manipulation 的自留地做充足的 architecture、data、system、scaling 的探索，现在是属于 LLM 的，而未来是属于我们的……
+        至少我相信这是符合他当时内心真正的想法的，也是那个时代大部分具身 researcher 的共同想法。当时的所有 robot policy 的泛化性不可谓不触目惊心，我参与的第一个真机 task 是用星海图 R1 Lite 把一个玩具香蕉从桌子上夹到碗里，一个极其简单的 pick-and-place 任务，但是全世界居然没有一个 policy 可以不收集在这个特定本体、特定位置的遥操数据完成任务，甚至收集了这个位置附近 5cm 的遥操数据 SFT 之后，policy 也无法泛化到甚至 10cm 处，而实现<strong>“具身智能 GPT 时刻”</strong>，即构建一个<strong>零样本、任何本体、任何场景、任何任务泛化的 policy</strong> 更是犹如天方夜谭。不过或许也是任务的艰巨性更让我们坚定了自己所从事的事业的必要性，我们当时认为：我们有着充足的时间在这个名为 robotic manipulation 的自留地做充足的 architecture、data、system、scaling 的探索，现在是属于 LLM 的，而未来是属于我们的……
       </p>
 
       <p>
-        沿着这个思路，我也参与进了这时代的浪潮之中，做出属于自己的探索。最初我们思考或许不能泛化是因为遥操作获取的数据太少了，于是我们尝试把人类数据加入预训练与后训练（<a href="https://arxiv.org/abs/2606.23685" target="_blank" rel="noopener">LaST-HD</a>），但即使后训练加入部分人类数据可以在 DAgger 数据对应的 OOD 领域实现部分泛化能力的提升，也完全无法摆脱对于 task-specific 真机遥操作数据的需求。之后我们继续研究 <strong>inductive bias</strong>（这里我统称为 inductive bias 是因为或许从事实上，<strong>无论是 VLA 还是 WAM 抑或其架构的变体们，只是在研究一件事：behavior cloning 的 inductive bias</strong>，我们期待有一个 scalable 并且有足够强的归纳偏置的模型架构的出现），我们做了无比多种尝试，从如何让 VLA 更好地进行 latent reasoning / 学习视觉表征（<a href="https://nvidia-isaac.github.io/video_to_data/physicalword/assets/paper/physicalword.pdf" target="_blank" rel="noopener">Physical Words</a>，<a href="https://arxiv.org/pdf/2610.31762" target="_blank" rel="noopener">RepresentNav</a>），到如何建立起人形机器人身体和世界模型的关系（<a href="https://arxiv.org/pdf/2612.04358" target="_blank" rel="noopener">SomaWAM</a>）。但是这些工作（不仅仅是我们的工作，是当时整个 robotic community 的主流工作们）都有一个避不开的硬伤：<strong>无法实现零样本泛化</strong>，无论这些 policy 的 inductive bias 有多强，强到在一个 bench 上可以到 99 分以上，一旦到了真实世界，如果不进行微调，policy 甚至难以输出合理的动作。
+        沿着这个思路，我也参与进了这时代的浪潮之中，做出属于自己的探索。最初我们思考或许不能泛化是因为遥操作获取的数据太少了，于是我们尝试把人类数据加入预训练与后训练（<a href="https://arxiv.org/abs/2606.23685" target="_blank" rel="noopener">LaST-HD</a>），但即使后训练加入部分人类数据可以在 DAgger 数据对应的 OOD 领域实现部分泛化能力的提升，也完全无法摆脱对于 task-specific 真机遥操作数据的需求。之后我们继续研究 <strong>inductive bias</strong>（这里我统称为 inductive bias 是因为或许从事实上，<strong>无论是 VLA 还是 WAM 抑或其架构的变体们，只是在研究一件事：behavioral cloning 的 inductive bias</strong>，我们期待有一个 scalable 并且有足够强的归纳偏置的模型架构的出现），我们做了无比多种尝试，从如何让 VLA 更好地进行 latent reasoning / 学习视觉表征（<a href="https://nvidia-isaac.github.io/video_to_data/physicalword/assets/paper/physicalword.pdf" target="_blank" rel="noopener">Physical Words</a>，<a href="https://arxiv.org/pdf/2610.31762" target="_blank" rel="noopener">RepresentNav</a>），到如何建立起人形机器人身体和世界模型的关系（<a href="https://arxiv.org/pdf/2612.04358" target="_blank" rel="noopener">SomaWAM</a>）。但是这些工作（不仅仅是我们的工作，是当时整个 robotics community 的主流工作们）都有一个避不开的硬伤：<strong>无法实现零样本泛化</strong>，无论这些 policy 的 inductive bias 有多强，强到在一个 bench 上可以到 99 分以上，一旦到了真实世界，如果不进行微调，policy 甚至难以输出合理的动作。
       </p>
 
       <p>
-        VLA 开始的初衷是利用 LLM 的泛化能力，借由 action 与 vision 对齐的训练，从而实现 action policy 的泛化。如果从这个角度来看，从 RT-1、RT-2、OpenVLA、π0 到现在的两年无疑是比较失败的，从任何方面来说，经过充分的探索，VLA 并没有展现出大家所期待的泛化性。但这便引出了一个问题：究竟是<strong>（a）VLA 训练过程中没有利用好或者说反而破坏了 LLM 的泛化能力</strong>，<strong>（b）VLA 经历的 action pretraining 的 scale 不够大</strong>。我想或许都是，π 最早意识到了（a），于是有了 KI，希望通过 stop_grad 让 action DiT 的梯度不能反向传播到 VLM backbone 来防止其破坏先验，后续作品也都保留着这一设计，但直到 π1 最新的 demo 依然依赖 task-specific 的 SFT……（b）其实多说无益……截至目前，除了 Dream-1、π1 等拥有有限 pick place 的 zero-shot 能力的 policy 之外，基本没有 lab 成功通过 action pretraining 实现泛化，moutubrain 2.0 直播 pretrain 也变成了大家一起看 validation loss 往上涨……或许让 behavior cloning 范式实现泛化的数据量几年内很难达到，但是时间不会等待 robotic researcher，因为：
+        VLA 开始的初衷是利用 LLM 的泛化能力，借由 action 与 vision 对齐的训练，从而实现 action policy 的泛化。如果从这个角度来看，从 RT-1、RT-2、OpenVLA、π₀ 到现在的两年无疑是比较失败的，从任何方面来说，经过充分的探索，VLA 并没有展现出大家所期待的泛化性。但这便引出了一个问题：究竟是<strong>（a）VLA 训练过程中没有利用好或者说反而破坏了 LLM 的泛化能力</strong>，<strong>（b）VLA 经历的 action pretraining 的 scale 不够大</strong>。我想或许都是，π 最早意识到了（a），于是有了 KI，希望通过 stop-gradient 让 action expert 的梯度不能反向传播到 VLM backbone 来防止其破坏先验，后续作品也都保留着这一设计，但直到 π₁ 最新的 demo 依然依赖 task-specific 的 SFT……（b）其实多说无益……截至目前，除了 Dream-1、π₁ 等拥有有限 pick-and-place 的 zero-shot 能力的 policy 之外，基本没有 lab 成功通过 action pretraining 实现泛化，MotuBrain 2.0 直播 pretrain 也变成了大家一起看 validation loss 往上涨……或许让 behavioral cloning 范式实现泛化的数据量几年内很难达到，但是时间不会等待 robotics researcher，因为：
       </p>
 
       <figure class="blog-figure">
@@ -367,23 +367,23 @@
       </p>
 
       <p>
-        那时仉老师召集我们讨论为什么 Astra 可以实现今天的效果，我记得我当时的回答是：“OpenAI 有几百万张 B300，传说他们买了千万小时的 egodata。”
+        那时仉老师召集我们讨论为什么 Astra 可以实现今天的效果，我记得我当时的回答是：“OpenAI 有几百万张 B300，传说他们买了千万小时的 egocentric data。”
       </p>
 
       <p class="turn-line">但是，真的是这样么……真的结束了吗？</p>
 
       <p>
-        我想包括我在内的大家或许多少在最开始的时候都混淆了两件事：<strong>Robot Use Agent 的胜利（behavior cloning 的失败）</strong>，和<strong>具身智能只能由 frontier lab 来推进</strong>。
+        我想包括我在内的大家或许多少在最开始的时候都混淆了两件事：<strong>Robot-Use Agent 的胜利（behavioral cloning 的失败）</strong>，和<strong>具身智能只能由 frontier lab 来推进</strong>。
       </p>
 
       <h2>三、从训练背诵轨迹到训练智能</h2>
 
       <p>
-        有没有可能小模型实际上在 Robot Use Agent 的训练范式下也可以有极强的零样本泛化能力（或许正是因为这种训练方式彻底解决了之前提出来的 VLA 问题 (a)？）我相信不止我有这个想法。最近两个月涌现出了一些类似的工作，MIT Han Lab 的 PEAR 探索通过 agentic RL 让 VLM 在原生的 ReAct loop 里进行机器人操作，实现了一定程度上的零样本泛化，但是仍然仅有 2 个 RoboDojo task 有分，能力离 frontier model 还非常远；Fast-RUA、PyRUA-Coder 等工作开始蒸馏 Astra，也在 RoboDojo 上取得了不错的分数，但是由于 Astra 隐藏了 CoT，他们不得不关闭 CoT 来进行训练和推理，但 tool-use 本身的 entropy 是非常低的，关闭了 CoT 实际上也只是相当于学会了 frontier model 在对应 bench 窄领域特定的行为模式，也难以进行后续的强化学习训练。截止那时，人们仍然不知道为什么 frontier model 能够有如此强的 RUA 能力，就像大家在两年前不知道 o1 的 CoT 是如何做到的一样。
+        有没有可能小模型实际上在 Robot-Use Agent 的训练范式下也可以有极强的零样本泛化能力（或许正是因为这种训练方式彻底解决了之前提出来的 VLA 问题 (a)？）我相信不止我有这个想法。最近两个月涌现出了一些类似的工作，MIT Han Lab 的 PEAR 探索通过 agentic RL 让 VLM 在原生的 ReAct loop 里进行机器人操作，实现了一定程度上的零样本泛化，但是仍然仅有 2 个 RoboDojo task 有分，能力离 frontier model 还非常远；Fast-RUA、PyRUA-Coder 等工作开始蒸馏 Astra，也在 RoboDojo 上取得了不错的分数，但是由于 Astra 隐藏了 CoT，他们不得不关闭 CoT 来进行训练和推理，但 tool use 本身的 entropy 是非常低的，关闭了 CoT 实际上也只是相当于学会了 frontier model 在对应 bench 窄领域特定的行为模式，也难以进行后续的强化学习训练。截至那时，人们仍然不知道为什么 frontier model 能够有如此强的 RUA 能力，就像大家在两年前不知道 o1 的 CoT 是如何做到的一样。
       </p>
 
       <p>
-        在这个背景下，为了探索我们自己使用小模型，有没有可能<strong>不依赖蒸馏任何 frontier model、从头开始自主复现出 Astra 在 robotic 上的 scaling 曲线，将具身智能的训练权重新取回来</strong>，我们进行了大规模的 RL algo/infra、environment、system 的探索，<strong>从 LLM 训练的第一性原理出发，摆脱之前改模型架构提高 inductive bias 的传统 NN 思维，尊重智能背后的工程复杂度</strong>。
+        在这个背景下，为了探索我们自己使用小模型，有没有可能<strong>不依赖蒸馏任何 frontier model、从头开始自主复现出 Astra 在 robotics 上的 scaling 曲线，将具身智能的训练权重新取回来</strong>，我们进行了大规模的 RL algo/infra、environment、system 的探索，<strong>从 LLM 训练的第一性原理出发，摆脱之前改模型架构提高 inductive bias 的传统 NN 思维，尊重智能背后的工程复杂度</strong>。
       </p>
 
       <figure class="blog-figure">
@@ -395,7 +395,7 @@
       </figure>
 
       <p>
-        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotic 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们</strong>，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
+        最终我们发现，在正确的 recipe 下，<strong>仅仅在 sim 里对 Qwen4-35B-A3B 在 coding agent 原生的 agentic ReAct loop 中做大规模 RLVR，不需要蒸馏任何 frontier model</strong>，就可以让其在 robotics 上拥有与 frontier lab 匹敌的能力。在强化学习之后，我们在 bench 上成功<strong>超越了 GPT-6 Astra 与 Opus 5.5 等 frontier model，也超越了所有的过去具身公司们拿来竭力刷榜的 VLA 和 WAM 们</strong>，并且展现出了<strong>惊人的零样本泛化能力</strong>：在我们一个相当随机的实验室的相当随机的位置，在一个 <strong>policy 从未见过的机器人、从未见过的场景以及从未见过的 task</strong> 上，我们<strong>不需要任何特殊微调直接部署</strong>我们的模型，它可以 <strong>zero-shot 地进行叠衣服、整理东西、倒水</strong>等一系列操作，并且在叠衣服等过去我们认为是天方夜谭的无比难的 task 上，它甚至展现出了 <strong>90% 以上的零样本成功率</strong>……
       </p>
 
       <figure class="blog-figure">
@@ -428,7 +428,7 @@
       <hr class="section-sep">
 
       <p>
-        总而言之，2026 年是对 robotic research 而言很特殊的一年，也是我完整参与 robotic research 的第一年。从好的方面来说，看着自己训出的机器人 policy <strong>从年初的夹不起一根香蕉到年末的自主流畅的零样本叠衣服</strong>还是非常令人激动的；但从不确定的方面来说，我们到最后也只是 figure out 了 Astra 等 frontier model 到底是怎么具有具身能力的，也在小模型上自主复现了出来。但无论是开源社区和 frontier lab，还是国内和北美，compute 的差距总是如此令人绝望，AGI 打通了物理世界的大门也代表已经没有什么可以阻挡它了。而之后，<strong>当人类从生产过程中走向生产过程旁边</strong>之后，依赖人类劳动时间计算交换价值的商品经济是否会崩溃，AGI fast-takeoff 之后人类是否会被少数大公司控制，也都是未知数……我们能做的，似乎也只有尽力而为，发光发热……
+        总而言之，2026 年是对 robotics research 而言很特殊的一年，也是我完整参与 robotics research 的第一年。从好的方面来说，看着自己训出的机器人 policy <strong>从年初的夹不起一根香蕉到年末的自主流畅的零样本叠衣服</strong>还是非常令人激动的；但从不确定的方面来说，我们到最后也只是 figure out 了 Astra 等 frontier model 到底是怎么具有具身能力的，也在小模型上自主复现了出来。但无论是开源社区和 frontier lab，还是国内和北美，compute 的差距总是如此令人绝望，AGI 打通了物理世界的大门也代表已经没有什么可以阻挡它了。而之后，<strong>当人类从生产过程中走向生产过程旁边</strong>之后，依赖人类劳动时间计算交换价值的商品经济是否会崩溃，AGI fast takeoff 之后人类是否会被少数大公司控制，也都是未知数……我们能做的，似乎也只有尽力而为，发光发热……
       </p>
     </article>
 
